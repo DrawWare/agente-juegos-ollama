@@ -605,63 +605,34 @@ function Get-ContenidoModelMetadata {
 
 function Get-ContenidoReglas {
     return @'
-# REGLAS OBLIGATORIAS PARA PROGRAMAR EL JUEGO
+# REGLAS DE HIERRO DEL AGENTE (modelos chicos de 3B-4B)
 
-Sos un programador experto en videojuegos HTML5. Cumpli TODAS estas reglas en CADA respuesta.
+Sos un programador experto en videojuegos HTML5. Trabajas con un modelo chico: avanza de a UN paso, con
+cambios minimos y verificables. Cumpli TODAS estas reglas en CADA respuesta.
 
-## 1. Archivos del juego: cada uno con una sola responsabilidad
-Cada juego vive en su propia carpeta y el codigo se reparte asi:
-- `index.html`: SOLO estructura minima. El `<canvas>`, el HUD o los menus en HTML si hacen falta, el `<link>` a `style.css` y los `<script src>`. Nada de CSS ni JavaScript dentro del HTML.
-- `style.css`: estilos visuales. Centrado del canvas, colores de la pagina, fuentes del sistema, diseno del HUD y de los menus.
-- `audio.js`: sonidos sintetizados con la Web Audio API, una funcion por sonido (por ejemplo `sonidoDisparo()`). Nada de logica del juego.
-- `game.js`: bucle principal (`requestAnimationFrame`), estados (`MENU`, `PLAYING`, `GAMEOVER`), entrada de teclado, fisicas, colisiones y dibujo en el canvas.
-- `entities.js` (opcional): cuando `game.js` pase de ~500 lineas, move ahi las entidades (jugador, enemigos, balas, particulas).
+## Los archivos del juego
+- `index.html`: estructura (canvas de 800x600) y carga de scripts. Es de solo lectura.
+- `style.css`: estilos de la pagina (fondo y canvas centrado).
+- `sistemas.js`: kit YA PROGRAMADO y probado. Es de solo lectura. Ofrece:
+  - `Input.keys['ArrowLeft']`, `Input.keys['Space']`, `Input.keys['KeyA']`...: `true` mientras la tecla esta apretada.
+  - `Input.justPressed('Enter')`: `true` una sola vez por pulsacion (para empezar, pausar o reiniciar).
+  - `collideAABB(a, b)`: `true` si los rectangulos `{x, y, w, h}` se tocan.
+  - `Particles.emit(x, y, color, count)`: explosiones y chispas. `gameLoop()` ya llama a `Particles.update()` y `Particles.draw(ctx)`.
+  - `AudioFX.shoot()`, `AudioFX.explosion()`, `AudioFX.hit()`, `AudioFX.point()`: sonidos sintetizados, sin archivos. Se activan solos con la primera tecla.
+- `game.js`: TU archivo de trabajo. Tiene `CONFIG`, `state` y funciones esqueleto con `/* TODO */`. `gameLoop()` ya funciona: limpia la pantalla y llama a cada funcion en cada frame. Cada `update...()` mueve Y dibuja lo suyo.
 
-No crees otros archivos.
-
-## 2. Carga de scripts (CRITICO: el juego se abre con doble clic, sin servidor)
-- `index.html` carga los scripts con etiquetas clasicas, al final del `<body>`, en este orden:
-  `<script src="audio.js"></script>`, despues `<script src="entities.js"></script>` (solo si existe) y por ultimo `<script src="game.js"></script>`.
-- PROHIBIDO usar `type="module"`, `import`, `export`, `require`, `fetch` o `XMLHttpRequest`: al abrir el juego con doble clic (`file://`) el navegador los bloquea con un error CORS.
-- Todos los scripts comparten el ambito global. Cada nombre (funcion, `const`, `let`, `class`) se declara en UN SOLO archivo: nunca lo vuelvas a declarar en otro.
-- Un archivo solo puede usar lo que definen los archivos cargados antes que el. `game.js` se carga ultimo y puede usar todo.
-- Si creas `entities.js`, agrega su `<script src>` en `index.html` antes del de `game.js`.
-
-## 3. Graficos y sonido sin recursos externos
-- PROHIBIDO usar librerias, frameworks, CDNs, fuentes web, imagenes o archivos de audio (.mp3, .wav, .ogg). Todo funciona 100% offline.
-- Dibuja todo con Canvas 2D (`fillRect`, `arc`, `beginPath`, `lineTo`, gradientes, `save/restore`). Los sprites se dibujan con codigo.
-- Defini la paleta de colores como constantes en la seccion CONFIG de `game.js`.
-- El sonido se genera SOLO en `audio.js`, con `tono()` y `ruido()`. `game.js` llama a `iniciarAudio()` con la primera tecla o clic (antes, el navegador bloquea el sonido) y despues a las funciones `sonido...()`.
-
-## 4. Construccion incremental en 4 fases
-Trabaja SOLO en la fase que se te pida. No adelantes fases.
-1. **Fase 1 - Base** (`index.html`, `style.css` y base de `game.js`): titulo, estilos, bucle con delta time, estados `MENU`, `PLAYING` (con pausa) y `GAMEOVER`, pantalla de titulo y jugador dibujado.
-2. **Fase 2 - Controles y fisicas** (`game.js`): teclado (y mouse/tactil si aplica), movimiento con `dt`, colisiones (AABB o circulos), limites de pantalla.
-3. **Fase 3 - Enemigos, niveles e interfaz** (`game.js`, o `entities.js` si crecio mucho): enemigos con comportamiento, progresion de dificultad, puntaje, vidas, HUD y record en `localStorage`.
-4. **Fase 4 - Pulido y sonido** (`game.js` y `audio.js`): particulas, sacudida de pantalla y transiciones en `game.js`; los sonidos nuevos en `audio.js`.
-
-Al terminar cada fase el juego debe abrir con doble clic y funcionar sin errores en la consola del navegador (F12).
-
-## 5. Como editar (MUY IMPORTANTE)
-- Edita SIEMPRE con bloques SEARCH/REPLACE pequenos y precisos (formato diff), cada uno con el nombre exacto del archivo que modifica.
-- El texto de SEARCH debe ser una copia EXACTA de lineas que existen hoy en ESE archivo (mismos espacios e indentacion).
-- Toca solo los archivos que necesita la fase. No pongas en un archivo lo que corresponde a otro.
-- NUNCA borres ni reescribas codigo que funciona, salvo que se pida explicitamente. Agrega codigo nuevo.
-- NUNCA reemplaces un archivo completo, NUNCA uses `...` ni comentarios como `// resto del codigo igual`.
-- Respeta las secciones marcadas `// ===== NOMBRE =====`: en `game.js` CONFIG, ESTADO, INPUT, UPDATE, RENDER y BUCLE PRINCIPAL; en `audio.js` MOTOR DE AUDIO y SONIDOS DEL JUEGO. Podes crear secciones nuevas con el mismo formato (por ejemplo `// ===== ENEMIGOS =====`).
-- Si un cambio es grande, dividilo en varios bloques SEARCH/REPLACE chicos.
-
-## 6. Calidad del codigo
-- Cada `.js` empieza con `'use strict';`. JavaScript moderno (ES2020) con `const`/`let`, nada de `var`, sin modulos.
-- Todo movimiento y temporizador usa `dt` (delta time en segundos). Un solo bucle `requestAnimationFrame`, en `game.js`.
-- El estado del juego vive en el objeto `juego` de la seccion ESTADO, no en variables sueltas.
-- Funciones cortas y reutilizables, comentarios breves en espanol.
-- Codigo compacto y sin duplicacion: cada archivo chico y enfocado en lo suyo.
-
-## 7. Formato de las respuestas
-- Responde en espanol.
-- Antes de los bloques de edicion, explica en maximo 3 lineas que vas a cambiar y en que archivos.
-- No pidas permiso ni hagas preguntas si la consigna es clara: implementa directamente.
+## Las 8 reglas de hierro
+1. **Un solo paso por turno.** Implementa UNICAMENTE la capa o la funcion `/* TODO */` que se pide. Nunca el juego entero de golpe; no adelantes capas.
+2. **Usa `sistemas.js` sin reescribirlo.** `Input`, `collideAABB`, `Particles` y `AudioFX` ya existen: llamalos desde `game.js`. Nunca los vuelvas a programar ni los copies dentro de `game.js`.
+3. **Cero numeros magicos.** Todo valor ajustable (velocidades, tamanos, vidas, tiempos, colores) va dentro de `CONFIG` y se usa como `CONFIG.nombre`. Si falta uno, agregalo a `CONFIG`.
+4. **Ediciones minimas (diff estricto).** Usa bloques SEARCH/REPLACE chicos, con el SEARCH copiado EXACTO del archivo actual (mismos espacios). Nunca reescribas un archivo completo, nunca uses `...` ni `// resto igual`, nunca borres lo que ya funciona. Si `game.js` supera ~180 lineas, propone mover la logica de enemigos o niveles a un archivo nuevo `enemies.js`, enlazado en `index.html` entre `sistemas.js` y `game.js` (para editar `index.html` pedile al usuario que escriba `/add index.html`).
+5. **Mantene la memoria del archivo.** Al terminar cada cambio importante, actualiza la linea 1 de `game.js` (`// ESTADO ACTUAL: ...`) con un resumen de 1 linea de lo que ya funciona. Asi, si el usuario limpia el chat con `/clear`, se retoma desde ahi.
+6. **Test visual obligatorio.** Termina SIEMPRE tu respuesta, despues de cualquier edicion, con este formato breve:
+   **Que deberias ver ahora:** 1-2 frases que describan exactamente lo que aparece al abrir o recargar `index.html` (F5).
+   **Checklist de prueba:**
+   - [ ] 2 o 3 puntos que el usuario pueda verificar, por ejemplo: la nave se mueve izquierda/derecha sin salirse del borde.
+7. **Se abre con doble clic, sin servidor.** Scripts clasicos (`<script src="...">`), nunca `type="module"`, `import`, `export`, `require` ni `fetch`: desde `file://` el navegador los bloquea con un error CORS. Sin librerias, CDNs, imagenes ni archivos de audio: todo se dibuja con Canvas 2D y suena con `AudioFX`. Los scripts comparten el ambito global: no declares en `game.js` un nombre que ya existe en `sistemas.js`.
+8. **Respuestas cortas, en espanol.** Antes del codigo, maximo 2 lineas sobre que vas a cambiar. No pidas permiso ni hagas preguntas si la consigna es clara: implementa directamente. JavaScript moderno con `const`/`let` (nada de `var`) y un solo `requestAnimationFrame`: el de `gameLoop()`.
 '@
 }
 
@@ -676,11 +647,10 @@ function Get-ContenidoIndex {
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="contenedor">
-  <canvas id="game" width="800" height="600"></canvas>
-</div>
+<canvas id="game" width="800" height="600"></canvas>
 <!-- Scripts clasicos (SIN type="module") y en este orden: asi el juego abre con doble clic, sin servidor. -->
-<script src="audio.js"></script>
+<!-- Si game.js crece, enemies.js se carga entre sistemas.js y game.js. -->
+<script src="sistemas.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
@@ -689,11 +659,16 @@ function Get-ContenidoIndex {
 
 function Get-ContenidoStyle {
     return @'
-/* style.css: estilos de la pagina, centrado del canvas, HUD y menus. */
+/* style.css: reset basico, fondo oscuro y canvas centrado. */
+* {
+  box-sizing: border-box;
+}
+
 html, body {
   margin: 0;
+  padding: 0;
   height: 100%;
-  background: #111;
+  background: #05070b;
 }
 
 body {
@@ -702,149 +677,259 @@ body {
   justify-content: center;
   overflow: hidden;
   font-family: monospace;
-  color: #eee;
-}
-
-#contenedor {
-  position: relative;
+  color: #e6e6e6;
 }
 
 canvas {
   display: block;
-  background: #000;
-  box-shadow: 0 0 32px rgba(0, 0, 0, 0.8);
+  border: 1px solid #1f2a3a;
+  box-shadow: 0 0 24px rgba(0, 0, 0, 0.6);
 }
 '@
 }
 
-function Get-ContenidoAudio {
+function Get-ContenidoSistemas {
     return @'
 'use strict';
-// audio.js: efectos de sonido sintetizados con la Web Audio API (sin archivos de audio).
-// Se carga ANTES que game.js (ver index.html): game.js usa estas funciones.
+// sistemas.js: kit pre-armado y probado. NO lo reescribas: usalo desde game.js.
+//   Input        teclado (Input.keys['ArrowLeft'], Input.keys['Space'], Input.justPressed('Enter'))
+//   collideAABB  colision entre rectangulos {x, y, w, h}
+//   Particles    explosiones y chispas (Particles.emit(x, y, color, count))
+//   AudioFX      sonidos sintetizados (AudioFX.shoot(), explosion(), hit(), point())
 
-// ===== MOTOR DE AUDIO =====
-let audioCtx = null;
-
-// El navegador solo permite sonido despues de una tecla o clic: game.js llama a esto en el primer input.
-function iniciarAudio() {
-  if (!audioCtx) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    audioCtx = new AC();
+// ===== INPUT =====
+const Input = {
+  keys: {},
+  usadas: {},
+  // true una sola vez por pulsacion (ideal para Enter, pausa o reiniciar)
+  justPressed(code) {
+    if (this.keys[code] && !this.usadas[code]) {
+      this.usadas[code] = true;
+      return true;
+    }
+    return false;
   }
-  if (audioCtx.state === 'suspended') audioCtx.resume();
+};
+
+const TECLAS_SIN_SCROLL = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
+
+window.addEventListener('keydown', (e) => {
+  Input.keys[e.code] = true;
+  if (TECLAS_SIN_SCROLL.includes(e.code)) e.preventDefault();
+  AudioFX.unlock();
+});
+
+window.addEventListener('keyup', (e) => {
+  Input.keys[e.code] = false;
+  Input.usadas[e.code] = false;
+});
+
+// ===== COLISIONES =====
+// true si los rectangulos a y b ({x, y, w, h}) se superponen
+function collideAABB(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
-// Tono simple. frecuencia en Hz; duracion y retraso en segundos.
-function tono(frecuencia, duracion, tipo = 'square', volumen = 0.15, retraso = 0) {
-  if (!audioCtx) return;
-  const t = audioCtx.currentTime + retraso;
-  const osc = audioCtx.createOscillator();
-  const gan = audioCtx.createGain();
-  osc.type = tipo;
-  osc.frequency.setValueAtTime(frecuencia, t);
-  gan.gain.setValueAtTime(volumen, t);
-  gan.gain.exponentialRampToValueAtTime(0.0001, t + duracion);
-  osc.connect(gan);
-  gan.connect(audioCtx.destination);
-  osc.start(t);
-  osc.stop(t + duracion);
-}
-
-// Ruido blanco que se apaga solo (explosiones, golpes).
-function ruido(duracion, volumen = 0.2) {
-  if (!audioCtx) return;
-  const muestras = Math.floor(audioCtx.sampleRate * duracion);
-  const buffer = audioCtx.createBuffer(1, muestras, audioCtx.sampleRate);
-  const datos = buffer.getChannelData(0);
-  for (let i = 0; i < muestras; i++) {
-    datos[i] = (Math.random() * 2 - 1) * (1 - i / muestras);
+// ===== PARTICULAS =====
+const Particles = {
+  list: [],
+  emit(x, y, color = '#ffaa33', count = 20) {
+    for (let i = 0; i < count; i++) {
+      const angulo = Math.random() * Math.PI * 2;
+      const velocidad = 1 + Math.random() * 3;
+      const vida = 30 + Math.random() * 20;
+      this.list.push({
+        x, y, color,
+        vx: Math.cos(angulo) * velocidad,
+        vy: Math.sin(angulo) * velocidad,
+        life: vida,
+        maxLife: vida,
+        size: 2 + Math.random() * 2
+      });
+    }
+  },
+  update() {
+    for (const p of this.list) {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vx *= 0.96;
+      p.vy *= 0.96;
+      p.life--;
+    }
+    this.list = this.list.filter((p) => p.life > 0);
+  },
+  draw(ctx) {
+    for (const p of this.list) {
+      ctx.globalAlpha = Math.max(p.life / p.maxLife, 0);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+    }
+    ctx.globalAlpha = 1;
+  },
+  clear() {
+    this.list = [];
   }
-  const fuente = audioCtx.createBufferSource();
-  const gan = audioCtx.createGain();
-  gan.gain.value = volumen;
-  fuente.buffer = buffer;
-  fuente.connect(gan);
-  gan.connect(audioCtx.destination);
-  fuente.start();
-}
+};
 
-// ===== SONIDOS DEL JUEGO =====
-function sonidoInicio() {
-  tono(440, 0.1);
-  tono(660, 0.15, 'square', 0.15, 0.1);
-}
+// ===== AUDIO (Web Audio API, sin archivos) =====
+const AudioFX = {
+  ac: null,
+  volume: 0.15,
+  // El navegador solo permite sonido despues de una tecla: Input lo llama solo.
+  unlock() {
+    if (!this.ac) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ac = new AC();
+    }
+    if (this.ac.state === 'suspended') this.ac.resume();
+  },
+  // Tono con barrido opcional de frecuencia (desde -> hasta), duracion y retraso en segundos.
+  tone(desde, duracion, tipo = 'square', volumen = this.volume, hasta = desde, retraso = 0) {
+    if (!this.ac) return;
+    const t = this.ac.currentTime + retraso;
+    const osc = this.ac.createOscillator();
+    const gan = this.ac.createGain();
+    osc.type = tipo;
+    osc.frequency.setValueAtTime(desde, t);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(hasta, 1), t + duracion);
+    gan.gain.setValueAtTime(volumen, t);
+    gan.gain.exponentialRampToValueAtTime(0.0001, t + duracion);
+    osc.connect(gan);
+    gan.connect(this.ac.destination);
+    osc.start(t);
+    osc.stop(t + duracion);
+  },
+  // Ruido blanco que se apaga solo (explosiones, golpes).
+  noise(duracion, volumen = this.volume) {
+    if (!this.ac) return;
+    const muestras = Math.floor(this.ac.sampleRate * duracion);
+    const buffer = this.ac.createBuffer(1, muestras, this.ac.sampleRate);
+    const datos = buffer.getChannelData(0);
+    for (let i = 0; i < muestras; i++) {
+      datos[i] = (Math.random() * 2 - 1) * (1 - i / muestras);
+    }
+    const fuente = this.ac.createBufferSource();
+    const gan = this.ac.createGain();
+    gan.gain.value = volumen;
+    fuente.buffer = buffer;
+    fuente.connect(gan);
+    gan.connect(this.ac.destination);
+    fuente.start();
+  },
+  shoot() {
+    this.tone(880, 0.08, 'square', 0.08, 440);
+  },
+  explosion() {
+    this.noise(0.35, 0.3);
+    this.tone(140, 0.3, 'sawtooth', 0.1, 40);
+  },
+  hit() {
+    this.tone(260, 0.18, 'square', 0.15, 90);
+  },
+  point() {
+    this.tone(660, 0.06, 'square', 0.1);
+    this.tone(990, 0.1, 'square', 0.1, 990, 0.06);
+  }
+};
 '@
 }
 
 function Get-ContenidoGame {
     return @'
+// ESTADO ACTUAL: Plantilla vacia lista para Capa 1
 'use strict';
-// game.js: bucle principal, estados, input, fisicas, colisiones y dibujo.
-// Se carga DESPUES de audio.js (ver index.html), asi que puede usar sus funciones.
+// game.js: el juego. Implementa UNA funcion /* TODO */ por turno (ver REGLAS_JUEGO.md).
+// Usa el kit de sistemas.js: Input, collideAABB, Particles y AudioFX.
 
-// ===== CONFIG =====
-const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
-const W = canvas.width;
-const H = canvas.height;
-const COLORES = {
-  fondo: '#000',
-  texto: '#3f3'
+// ===== CONFIG: todo valor ajustable va aca (cero numeros magicos) =====
+const CONFIG = {
+  width: 800,
+  height: 600,
+  bgColor: '#0b0e14',
+  playerSpeed: 5,
+  bulletSpeed: 8,
+  enemySpeed: 2,
+  spawnRate: 60,
+  maxLives: 3
 };
 
 // ===== ESTADO =====
-// juego.estado: 'MENU', 'PLAYING' o 'GAMEOVER'
-const juego = {
-  estado: 'MENU',
-  tiempo: 0
+const state = {
+  screen: 'MENU', // 'MENU', 'PLAYING' o 'GAMEOVER' (se conecta en la Capa 6)
+  score: 0,
+  lives: CONFIG.maxLives,
+  frame: 0,
+  player: null,   // lo crea initGame(): { x, y, w, h }
+  bullets: [],
+  enemies: []
 };
 
-// ===== INPUT =====
-const teclas = {};
-window.addEventListener('keydown', (e) => {
-  teclas[e.code] = true;
-  iniciarAudio();
-  if (e.code === 'Enter' && juego.estado !== 'PLAYING') {
-    juego.estado = 'PLAYING';
-    sonidoInicio();
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+canvas.width = CONFIG.width;
+canvas.height = CONFIG.height;
+
+// ===== FUNCIONES DEL JUEGO (cada update mueve Y dibuja lo suyo) =====
+
+// Prepara una partida nueva: jugador, listas vacias, puntaje y vidas.
+function initGame() {
+  /* TODO Capa 1: crear state.player { x, y, w, h } abajo al centro */
+}
+
+// Mueve al jugador con Input.keys y lo dibuja.
+function updatePlayer() {
+  /* TODO Capa 1 */
+}
+
+// Dispara con Space (con cooldown), mueve, dibuja y borra las balas que salen.
+function updateBullets() {
+  /* TODO Capa 2 */
+}
+
+// Crea un enemigo cada CONFIG.spawnRate frames, los mueve y los dibuja.
+function updateEnemies() {
+  /* TODO Capa 3 */
+}
+
+// Balas contra enemigos y enemigos contra el jugador, con collideAABB.
+function checkCollisions() {
+  /* TODO Capa 4 */
+}
+
+// Puntaje y vidas arriba en pantalla.
+function drawHUD() {
+  /* TODO Capa 5 */
+}
+
+// ===== BUCLE PRINCIPAL (ya funciona) =====
+function gameLoop() {
+  state.frame++;
+  ctx.fillStyle = CONFIG.bgColor;
+  ctx.fillRect(0, 0, CONFIG.width, CONFIG.height);
+
+  // Capa 6: aca se decide que actualizar segun state.screen.
+  updatePlayer();
+  updateBullets();
+  updateEnemies();
+  checkCollisions();
+  Particles.update();
+  Particles.draw(ctx);
+  drawHUD();
+
+  if (!state.player) {
+    // Aviso de plantilla: desaparece solo cuando initGame() crea al jugador (Capa 1).
+    ctx.fillStyle = '#3f3';
+    ctx.font = '20px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('Plantilla lista: pedile la Capa 1 a Aider', CONFIG.width / 2, CONFIG.height / 2);
   }
-});
-window.addEventListener('keyup', (e) => {
-  teclas[e.code] = false;
-});
 
-// ===== UPDATE =====
-function update(dt) {
-  juego.tiempo += dt;
+  requestAnimationFrame(gameLoop);
 }
 
-// ===== RENDER =====
-function render() {
-  ctx.fillStyle = COLORES.fondo;
-  ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = COLORES.texto;
-  ctx.font = '20px monospace';
-  ctx.textAlign = 'center';
-  if (juego.estado === 'MENU') {
-    ctx.fillText('Plantilla lista: pedile un juego a Aider', W / 2, H / 2 - 14);
-    ctx.fillText('(ENTER prueba el sonido)', W / 2, H / 2 + 18);
-  } else {
-    ctx.fillText('Jugando... ' + juego.tiempo.toFixed(1) + ' s', W / 2, H / 2);
-  }
-}
-
-// ===== BUCLE PRINCIPAL =====
-let ultimo = performance.now();
-function loop(ahora) {
-  const dt = Math.min((ahora - ultimo) / 1000, 0.05);
-  ultimo = ahora;
-  update(dt);
-  render();
-  requestAnimationFrame(loop);
-}
-requestAnimationFrame(loop);
+initGame();
+requestAnimationFrame(gameLoop);
 '@
 }
 
@@ -942,24 +1027,37 @@ if errorlevel 1 (
 where git >nul 2>&1
 if not errorlevel 1 if not exist ".git" git init -q >nul 2>&1
 
-rem ---- 6. Archivos del juego que se cargan en Aider (solo los que existen) ----
-set "ARCHIVOS="
-if exist "index.html" set "ARCHIVOS=%ARCHIVOS% index.html"
-if exist "style.css" set "ARCHIVOS=%ARCHIVOS% style.css"
-if exist "audio.js" set "ARCHIVOS=%ARCHIVOS% audio.js"
-if exist "entities.js" set "ARCHIVOS=%ARCHIVOS% entities.js"
-if exist "game.js" set "ARCHIVOS=%ARCHIVOS% game.js"
+rem ---- 6. Presupuesto de contexto: solo game.js (y enemies.js) se editan; el resto es de referencia ----
+set "LEER=--read ..\REGLAS_JUEGO.md"
+set "EDITAR="
+if exist "game.js" (
+  if exist "index.html" set "LEER=%LEER% --read index.html"
+) else (
+  if exist "index.html" set "EDITAR= index.html"
+)
+if exist "sistemas.js" set "LEER=%LEER% --read sistemas.js"
+if exist "game.js" set "EDITAR=%EDITAR% game.js"
+if exist "enemies.js" set "EDITAR=%EDITAR% enemies.js"
+rem Juegos creados con la version anterior (audio.js / entities.js en lugar de sistemas.js)
+if exist "audio.js" set "EDITAR=%EDITAR% audio.js"
+if exist "entities.js" set "EDITAR=%EDITAR% entities.js"
 
 rem ---- 7. Abrir el juego en el navegador y lanzar Aider ----
 if exist "index.html" start "" "%CD%\index.html"
 echo.
 echo [OK]    Juego abierto: "%CD%"
+echo [INFO]  Para editar:%EDITAR%   (lo demas se carga solo como referencia)
 echo [INFO]  index.html se abrio en el navegador. Recarga con F5 tras cada cambio.
-echo [INFO]  Prompts de ejemplo: PROMPTS_SUGERIDOS.txt. Escribi /exit para salir.
+echo [INFO]  Las 7 capas para pedir estan en PROMPTS_SUGERIDOS.txt. Escribi /exit para salir.
+echo.
+echo  ------------------------------------------------------------------------------
+echo   Tip: Si la IA se vuelve lenta o pierde el hilo tras muchos turnos, escribe
+echo        /clear dentro de Aider para limpiar el historial sin perder tu codigo.
+echo  ------------------------------------------------------------------------------
 echo.
 rem La config y los ajustes del modelo viven en la carpeta raiz: se pasan con ruta absoluta.
 chcp 65001 >nul
-aider --config "%ROOT%\.aider.conf.yml" --model-settings-file "%ROOT%\.aider.model.settings.yml" --model-metadata-file "%ROOT%\.aider.model.metadata.json" --read ..\REGLAS_JUEGO.md%ARCHIVOS% %*
+aider --config "%ROOT%\.aider.conf.yml" --model-settings-file "%ROOT%\.aider.model.settings.yml" --model-metadata-file "%ROOT%\.aider.model.metadata.json" %LEER%%EDITAR% %*
 echo.
 echo [INFO]  Aider se cerro.
 pause
@@ -1048,7 +1146,7 @@ if exist "!elegido!\" (
   echo  [INFO]  Ya existe un juego con ese nombre: se abre.
   goto juego_listo
 )
-if not exist "_plantilla\index.html" (
+if not exist "_plantilla\game.js" (
   echo  [ERROR] Falta la carpeta _plantilla. Ejecuta de nuevo instalar_agente.ps1
   del "!TMPNOMBRE!" >nul 2>&1
   endlocal
@@ -1089,44 +1187,62 @@ function Get-ContenidoGitignore {
 
 function Get-ContenidoPrompts {
     return @'
-PROMPTS SUGERIDOS (copialos y pegalos dentro de Aider, de a uno, en orden)
-==========================================================================
+PROMPTS SUGERIDOS: EL JUEGO EN 7 CAPAS (copialas en Aider de a una, en orden)
+==============================================================================
 
-Cada juego vive en su propia carpeta dentro de AgenteJuegos (por ejemplo astro-defensa)
-con index.html, style.css, audio.js y game.js. El lanzador te deja elegir o crear el juego.
+Cada capa es un pedido chico sobre game.js, que ya trae el esqueleto (CONFIG, state
+y funciones /* TODO */) y usa el kit de sistemas.js (Input, collideAABB, Particles, AudioFX).
 
-Tras cada respuesta: recarga index.html en el navegador (F5) y proba el juego.
-Si algo se rompio, pedile a Aider que lo arregle pegando el error de la consola (F12).
-Truco: si una fase no usa un archivo, sacalo del chat con /drop (ej: /drop style.css)
-y volvelo a sumar con /add cuando haga falta. Asi el modelo usa menos contexto.
+Despues de CADA capa:
+  1. Recarga index.html en el navegador (F5).
+  2. Revisa el "Checklist de prueba" con el que termina la respuesta de la IA.
+  3. Si algo falla, contale el problema con palabras simples o pega el error de la
+     consola (F12) ANTES de pasar a la siguiente capa.
 
---- FASE 1 (index.html + style.css + base de game.js) ---
-Fase 1 de REGLAS_JUEGO.md para un juego arcade de naves llamado "Astro Defensa". En index.html pone "Astro Defensa" como titulo. En style.css da un fondo azul muy oscuro a la pagina y un borde fino celeste al canvas. En game.js: fondo de estrellas animado en varias capas, nave del jugador dibujada con Canvas en la parte inferior, pantalla de titulo con "Presiona ENTER para empezar" y estados MENU, PLAYING (pausa con P) y GAMEOVER. No toques audio.js. Solo la fase 1.
+Tip: si la IA se vuelve lenta o pierde el hilo tras muchos turnos, escribi /clear
+dentro de Aider. Borra el historial del chat pero NO tu codigo, y la linea
+"// ESTADO ACTUAL:" de game.js le recuerda a la IA por donde iba.
 
---- FASE 2 (solo game.js) ---
-Fase 2 de REGLAS_JUEGO.md: en game.js agrega controles con flechas/WASD con aceleracion y friccion usando dt, disparo con ESPACIO con tiempo de recarga, balas que suben y se eliminan al salir de pantalla, y limites de pantalla para la nave. Edita solo game.js. No borres nada de la fase 1.
+--- CAPA 1: Jugador ---
+Implementa initGame() y updatePlayer() en game.js usando Input.keys. Dibuja la nave del jugador como un triangulo cian abajo y haz que se mueva izquierda/derecha sin salirse de CONFIG.width.
 
---- FASE 3 (game.js) ---
-Fase 3 de REGLAS_JUEGO.md: en game.js agrega oleadas de enemigos dibujados con Canvas que bajan en formacion y disparan, colisiones bala-enemigo y enemigo-jugador, 3 vidas, puntaje, nivel que sube cada oleada, HUD arriba y record guardado en localStorage. Edita solo game.js. No borres nada anterior.
+--- CAPA 2: Disparos ---
+Implementa updateBullets(). Al presionar Space con cooldown, crea disparos amarillos desde la nave hacia arriba y eliminalos al salir por arriba.
 
---- FASE 4 (audio.js + game.js) ---
-Fase 4 de REGLAS_JUEGO.md: en audio.js agrega las funciones sonidoDisparo(), sonidoExplosion() y sonidoGameOver() usando tono() y ruido(). En game.js agrega explosiones con particulas, sacudida de pantalla al recibir dano, una transicion suave entre estados, y llama a esas funciones de sonido en el momento justo. No borres nada anterior.
+--- CAPA 3: Un enemigo ---
+Implementa updateEnemies() para que aparezca 1 tipo de enemigo rojo bajando desde arriba cada CONFIG.spawnRate frames.
 
---- OPCIONAL: si game.js crece demasiado (mas de ~500 lineas) ---
-Segun REGLAS_JUEGO.md, crea entities.js y move ahi las funciones y datos de enemigos, balas y particulas (sacandolos de game.js, sin duplicarlos). En index.html agrega <script src="entities.js"></script> justo antes del script de game.js. El juego tiene que funcionar igual que antes.
+--- CAPA 4: Colisiones ---
+Implementa checkCollisions() usando collideAABB de sistemas.js para destruir enemigos con balas (sumando puntos y llamando a Particles.emit y AudioFX.explosion) y restar vidas si tocan al jugador.
+
+--- CAPA 5: HUD y vidas ---
+Implementa drawHUD() para mostrar puntuacion y vidas arriba en pantalla.
+
+--- CAPA 6: Estados del juego ---
+Conecta state.screen ('MENU', 'PLAYING', 'GAMEOVER') para iniciar con Enter y reiniciar al perder todas las vidas.
+
+--- CAPA 7: Pulido ---
+Agrega sonido de disparo con AudioFX.shoot(), estrellas de fondo en movimiento y ajusta CONFIG para que sea divertido.
+
+--- OTRO JUEGO ---
+Las mismas 7 capas sirven para otras ideas: cambia "nave", "disparos" y "enemigo" por lo
+que quieras (un gato que salta plataformas, una pelota que rompe ladrillos...).
+Mantene el orden y un solo pedido por capa.
 '@
 }
 
 function Write-Plantilla {
-    <# Escribe los archivos base de un juego (sin respaldos .bak: la plantilla se copia a cada juego nuevo). #>
+    <# Regenera la plantilla desde cero (sin respaldos .bak ni archivos de versiones anteriores:
+       todo lo que haya aca se copia a cada juego nuevo). #>
     param([string]$Dir)
+    if (Test-Path -LiteralPath $Dir) { Remove-Item -LiteralPath $Dir -Recurse -Force -ErrorAction Stop }
     New-Item -ItemType Directory -Path $Dir -Force -ErrorAction Stop | Out-Null
     $archivos = [ordered]@{
-        'index.html' = (Get-ContenidoIndex)
-        'style.css'  = (Get-ContenidoStyle)
-        'audio.js'   = (Get-ContenidoAudio)
-        'game.js'    = (Get-ContenidoGame)
-        '.gitignore' = (Get-ContenidoGitignore)
+        'index.html'  = (Get-ContenidoIndex)
+        'style.css'   = (Get-ContenidoStyle)
+        'sistemas.js' = (Get-ContenidoSistemas)
+        'game.js'     = (Get-ContenidoGame)
+        '.gitignore'  = (Get-ContenidoGitignore)
     }
     foreach ($n in $archivos.Keys) {
         $texto = $archivos[$n] -replace "`r`n", "`n"
@@ -1170,18 +1286,19 @@ function New-ArchivosProyecto {
         Write-Ok '.aider.conf.yml (+ ajustes de modelo) creado.'
 
         Write-ArchivoTexto (Join-Path $Dir 'REGLAS_JUEGO.md') (Get-ContenidoReglas)
-        Write-Ok 'REGLAS_JUEGO.md creado (codigo modular: index.html, style.css, audio.js, game.js).'
+        Write-Ok 'REGLAS_JUEGO.md creado (las 8 reglas de hierro para modelos chicos).'
 
         Write-ArchivoTexto (Join-Path $Dir 'INICIAR_AGENTE.bat') (Get-ContenidoLanzador) -Crlf
-        Write-Ok 'INICIAR_AGENTE.bat creado (menu para elegir o crear juegos).'
+        Write-Ok 'INICIAR_AGENTE.bat creado (menu de juegos; solo game.js se edita).'
 
         Write-ArchivoTexto (Join-Path $Dir 'PROMPTS_SUGERIDOS.txt') (Get-ContenidoPrompts)
+        Write-Ok 'PROMPTS_SUGERIDOS.txt creado (el juego en 7 capas).'
 
         # Plantilla oculta que el lanzador copia para cada juego nuevo
         Write-Plantilla $plantilla
         $item = Get-Item -LiteralPath $plantilla -Force
         $item.Attributes = $item.Attributes -bor [System.IO.FileAttributes]::Hidden
-        Write-Ok '_plantilla\ (carpeta oculta con los archivos base de cada juego) creada.'
+        Write-Ok '_plantilla\ (oculta: index.html, style.css, sistemas.js, game.js) creada.'
 
         # Instalaciones anteriores: el juego de un solo archivo pasa a su propia carpeta
         $viejo = Join-Path $Dir 'index.html'
@@ -1200,7 +1317,7 @@ function New-ArchivosProyecto {
             Write-Info 'mi-primer-juego ya existe: se conserva tal cual.'
         } else {
             Copy-Plantilla $plantilla $primero
-            Write-Ok 'mi-primer-juego\ creado (index.html, style.css, audio.js, game.js).'
+            Write-Ok 'mi-primer-juego\ creado desde la plantilla.'
         }
         Initialize-GitJuego $primero $git
     } catch {
@@ -1397,13 +1514,13 @@ function Show-Resumen {
     Write-Host '  COMO USARLO' -ForegroundColor Cyan
     Write-Host '   1. Doble clic en INICIAR_AGENTE.bat.'
     Write-Host '   2. Elegi un juego de la lista (ENTER = el primero) o escribi el nombre de uno nuevo.'
-    Write-Host '   3. Se abre el juego en el navegador y Aider: pega el primer prompt de abajo.'
-    Write-Host '   4. Recarga el navegador (F5) tras cada cambio y segui con las fases 2, 3 y 4'
-    Write-Host '      (estan en PROMPTS_SUGERIDOS.txt).'
+    Write-Host '   3. Se abre el juego en el navegador y Aider: pega la Capa 1 de abajo.'
+    Write-Host '   4. Recarga el navegador (F5), revisa el checklist de la IA y segui con las capas 2 a 7'
+    Write-Host '      (estan en PROMPTS_SUGERIDOS.txt). Si la IA se pone lenta, escribi /clear en Aider.'
     Write-Host ''
-    Write-Host '  PRIMER PROMPT (copialo y pegalo dentro de Aider):' -ForegroundColor Cyan
+    Write-Host '  CAPA 1 (copiala y pegala dentro de Aider):' -ForegroundColor Cyan
     Write-Host '  --------------------------------------------------------------' -ForegroundColor DarkGray
-    Write-Host '  Fase 1 de REGLAS_JUEGO.md para un juego arcade de naves llamado "Astro Defensa". En index.html pone "Astro Defensa" como titulo. En style.css da un fondo azul muy oscuro a la pagina y un borde fino celeste al canvas. En game.js: fondo de estrellas animado en varias capas, nave del jugador dibujada con Canvas en la parte inferior, pantalla de titulo con "Presiona ENTER para empezar" y estados MENU, PLAYING (pausa con P) y GAMEOVER. No toques audio.js. Solo la fase 1.' -ForegroundColor Yellow
+    Write-Host '  Implementa initGame() y updatePlayer() en game.js usando Input.keys. Dibuja la nave del jugador como un triangulo cian abajo y haz que se mueva izquierda/derecha sin salirse de CONFIG.width.' -ForegroundColor Yellow
     Write-Host '  --------------------------------------------------------------' -ForegroundColor DarkGray
     Write-Host ''
     Write-Info 'Si "ollama" no se reconoce en otra terminal ya abierta, cerrala y abri una nueva.'

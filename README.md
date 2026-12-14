@@ -1,10 +1,10 @@
 # Agente de Juegos IA 100% offline (Ollama + Aider)
 
 Un "programador de juegos" con inteligencia artificial que corre **en tu propia PC, gratis y sin internet**
-(después de instalarlo). Le pedís en español qué juego querés y lo va escribiendo, paso a paso. Cada juego
-vive en su propia carpeta, con el código repartido en archivos chicos (`index.html`, `style.css`, `audio.js`,
-`game.js`), y se abre con doble clic en el navegador. Con el flujo de 4 fases que trae, llega a juegos
-completos de ~1000 líneas: gráficos, controles, enemigos, puntaje y sonido.
+(después de instalarlo). Le pedís en español qué juego querés y lo va escribiendo, una capa por vez. Cada
+juego vive en su propia carpeta y se abre con doble clic en el navegador. Está pensado para modelos chicos
+(3B–4B) que corren en una PC común: el juego arranca de un esqueleto ya armado, con física, sonido y teclado
+listos para usar, y se completa en 7 pasos cortos que se prueban uno por uno.
 
 Por dentro usa [Ollama](https://ollama.com) (corre el modelo de IA localmente) y [Aider](https://aider.chat)
 (el agente que edita el código).
@@ -48,7 +48,7 @@ curl -fsSL https://raw.githubusercontent.com/DrawWare/agente-juegos-ollama/main/
 - **Carpeta**: dónde guardar tus juegos. Por defecto `AgenteJuegos` dentro de tu carpeta de usuario (Enter).
 
 Después instala todo solo. La primera vez tarda entre 10 y 30 minutos, según tu conexión (lo más pesado es
-bajar el modelo). Al final muestra **INSTALACION COMPLETA** y el primer prompt para copiar.
+bajar el modelo). Al final muestra **INSTALACION COMPLETA** y la Capa 1 para copiar.
 
 ## 2. Abrir el agente y elegir el juego
 
@@ -72,65 +72,71 @@ El lanzador arranca Ollama si no estaba corriendo y muestra tus juegos:
   base ya listos. Usá letras sin acentos, números y guiones (los espacios se cambian por guiones solos).
 
 Después abre el juego en el navegador y deja a Aider esperando tus instrucciones (un `>` para escribir). Para
-salir, escribí `/exit`. La primera vez ya tenés `mi-primer-juego`: una pantalla negra lista para empezar.
+salir, escribí `/exit`. La primera vez ya tenés `mi-primer-juego`: una pantalla oscura que dice "Plantilla
+lista: pedile la Capa 1 a Aider".
+
+> **Tip:** si la IA se vuelve lenta o pierde el hilo tras muchos turnos, escribí `/clear` dentro de Aider.
+> Limpia el historial del chat **sin tocar tu código**, y la IA retoma desde la línea `// ESTADO ACTUAL:` de
+> `game.js`. Es la forma más simple de mantener la velocidad en una PC de 8 GB.
 
 ## 3. Cómo se organiza cada juego
 
 ```
 AgenteJuegos/
 ├── INICIAR_AGENTE.bat      (iniciar_agente.sh en Linux)
-├── REGLAS_JUEGO.md         reglas que Aider lee en cada pedido
-├── PROMPTS_SUGERIDOS.txt   los 4 pedidos de ejemplo
+├── REGLAS_JUEGO.md         las 8 reglas de hierro que Aider lee en cada pedido
+├── PROMPTS_SUGERIDOS.txt   las 7 capas listas para copiar
 ├── _plantilla/             archivos base de cada juego nuevo (no la toques)
 ├── mi-primer-juego/
-│   ├── index.html          estructura: el canvas y los enlaces a los demás archivos
-│   ├── style.css           estilos: centrado, colores, HUD y menús
-│   ├── audio.js            sonidos generados con código (Web Audio, sin archivos .mp3)
-│   └── game.js             bucle del juego, estados, controles, colisiones y dibujo
+│   ├── index.html          el canvas de 800x600 y la carga de los scripts
+│   ├── style.css           fondo oscuro y canvas centrado
+│   ├── sistemas.js         kit ya programado: teclado, colisiones, partículas y sonido
+│   └── game.js             TU juego: CONFIG, estado y funciones esqueleto a completar
 └── astro-defensa/          ...un juego por carpeta
 ```
-
-Separar el código hace que el modelo trabaje mejor: cada pedido toca solo uno o dos archivos chicos, gasta
-menos contexto y se equivoca menos al aplicar los cambios. Si `game.js` crece mucho, las reglas indican mover
-los enemigos, balas y partículas a un `entities.js`.
 
 Los scripts se cargan con etiquetas `<script src="...">` clásicas, en orden, **nunca** como módulos
 (`type="module"`): así el juego funciona con doble clic sobre `index.html`, sin instalar ningún servidor.
 Para compartir un juego, alcanza con mandar su carpeta.
 
-## 4. Tu primer juego: el flujo en 4 fases
+## 4. La metodología: 7 capas sobre un esqueleto
 
-Un modelo chico que corre en CPU se traba o rompe el código si le pedís "haceme un juego completo" de una.
-Por eso el juego se construye en **4 fases**, cada una con un pedido acotado y sobre archivos concretos. Las
-reglas están en `REGLAS_JUEGO.md` (Aider las lee siempre) y los 4 pedidos de ejemplo listos para copiar, en
-`PROMPTS_SUGERIDOS.txt`, dentro de la carpeta `AgenteJuegos`.
+Un modelo de 3B–4B que corre en CPU se traba, pierde el hilo o rompe el código si le pedís "haceme un juego
+completo". Este agente le da tanto armado que solo le queda completar huecos chicos:
 
-| Fase | Qué agrega | Archivos que toca |
+| Técnica | Qué hace |
+|---|---|
+| **Esqueleto primero** | `game.js` ya trae `gameLoop()` funcionando y funciones vacías (`initGame()`, `updatePlayer()`, `updateBullets()`, `updateEnemies()`, `checkCollisions()`, `drawHUD()`) marcadas con `/* TODO */`. Cada pedido completa una. |
+| **Sistemas pre-armados** | `sistemas.js` trae `Input` (teclado), `collideAABB` (colisiones), `Particles` (explosiones) y `AudioFX` (sonidos sintetizados). El modelo los usa en lugar de reinventarlos. |
+| **`CONFIG` centralizado** | Velocidades, vidas, colores y tiempos viven en un solo objeto: se ajusta el juego sin tocar la lógica. |
+| **Presupuesto de contexto** | El lanzador abre solo `game.js` para editar; `index.html`, `sistemas.js` y las reglas van como referencia de solo lectura. |
+| **Memoria en el archivo** | La línea 1 de `game.js` (`// ESTADO ACTUAL: ...`) resume qué ya funciona, para retomar después de un `/clear`. |
+| **Test visual obligatorio** | Cada respuesta termina con *Qué deberías ver ahora* y un *Checklist de prueba* para comprobar en el navegador. |
+
+Las 7 capas (los textos completos están en `PROMPTS_SUGERIDOS.txt`):
+
+| Capa | Qué agrega | Función |
 |---|---|---|
-| **1. Base** | Título, estilos, bucle de animación, pantalla de título, pausa y game over, y el jugador dibujado | `index.html`, `style.css`, `game.js` |
-| **2. Controles** | Movimiento con teclado, disparos, colisiones y límites de pantalla | `game.js` |
-| **3. Enemigos y niveles** | Enemigos, oleadas o niveles, vidas, puntaje, HUD y récord guardado | `game.js` (o `entities.js`) |
-| **4. Pulido** | Explosiones con partículas, sacudida de pantalla, transiciones y sonidos | `game.js` y `audio.js` |
+| **1. Jugador** | Nave triangular que se mueve sin salirse de la pantalla | `initGame()`, `updatePlayer()` |
+| **2. Disparos** | Balas con `Space` y tiempo de recarga | `updateBullets()` |
+| **3. Un enemigo** | Enemigos que bajan cada `CONFIG.spawnRate` frames | `updateEnemies()` |
+| **4. Colisiones** | Explosiones, puntos y vidas, con `collideAABB`, `Particles` y `AudioFX` | `checkCollisions()` |
+| **5. HUD y vidas** | Puntaje y vidas en pantalla | `drawHUD()` |
+| **6. Estados** | Menú, partida y game over; empezar con Enter y reiniciar | `gameLoop()` + `state.screen` |
+| **7. Pulido** | Sonido de disparo, estrellas de fondo y ajuste de `CONFIG` | varias |
 
-Cómo trabajar cada fase:
+Cómo trabajar cada capa:
 
-1. Copiá el prompt de la fase de `PROMPTS_SUGERIDOS.txt`, pegalo en Aider y apretá Enter.
+1. Copiá la capa de `PROMPTS_SUGERIDOS.txt`, pegala en Aider y apretá Enter.
 2. Esperá a que termine de escribir. En una PC sin GPU puede tardar varios minutos: es normal.
-3. Recargá el juego en el navegador con **F5** y probalo.
+3. Recargá el juego en el navegador con **F5** y revisá el *Checklist de prueba* que te dio la IA.
 4. Si algo no anda, decíselo a Aider con palabras simples ("la nave no se mueve con las flechas"). Si hay un
    error, apretá **F12** en el navegador, copiá el mensaje rojo de la pestaña *Consola* y pegáselo.
-5. Cuando la fase funcione, pasá a la siguiente.
+5. Recién cuando la capa funcione, pasá a la siguiente. Si la IA se pone lenta, `/clear`.
 
-¿Querés otro juego? Abrí el lanzador, escribí un nombre nuevo (por ejemplo `gato-saltarin`) y cambiá la idea
-en el prompt de la fase 1 ("un juego de plataformas con un gato que salta entre nubes"), respetando el mismo
-orden de fases y los archivos que toca cada una.
-
-**Truco para ahorrar contexto:** si una fase no usa un archivo, sacalo del chat con `/drop style.css` y volvelo
-a sumar con `/add style.css` cuando haga falta.
-
-**Por qué no se rompe:** cada archivo tiene una sola responsabilidad y no hay librerías externas, y Aider edita
-mediante cambios puntuales (*diffs*) en vez de reescribir archivos enteros, dentro de un contexto fijo de 16K
-tokens que entra en 8 GB de RAM.
+¿Querés otro juego? Abrí el lanzador, escribí un nombre nuevo (por ejemplo `gato-saltarin`) y usá las mismas 7
+capas cambiando "nave", "disparos" y "enemigo" por tu idea. Si `game.js` pasa de ~180 líneas, la IA va a
+proponer mover los enemigos a un `enemies.js`; para que pueda enlazarlo, escribí `/add index.html`.
 
 ## Opciones avanzadas
 
@@ -175,15 +181,17 @@ bash instalar_agente.sh [--perfil 1|2] [--destino ~/ruta] [--modelo nombre] [--s
    (`num_ctx 16384`, `temperature 0.2`), que luego borra.
 5. Crea la carpeta de trabajo (`~/AgenteJuegos` o en el Escritorio) con:
    - `.aider.conf.yml` (`ollama_chat/coder-html`, `edit-format: diff`, `auto-commits: false`, `map-tokens: 512`)
-   - `REGLAS_JUEGO.md` (responsabilidad de cada archivo, scripts clásicos sin `type="module"`, Canvas, Web
-     Audio procedural, 4 fases con diffs)
-   - `_plantilla/` (oculta en Windows) con `index.html`, `style.css`, `audio.js`, `game.js` y un `.gitignore`;
-     y `mi-primer-juego/`, una copia lista para usar
-   - `INICIAR_AGENTE.bat` / `iniciar_agente.sh` (lanzador con menú de juegos) y, en Windows, un acceso directo
-     en el Escritorio
+   - `REGLAS_JUEGO.md` (las 8 reglas de hierro: un paso por turno, usar `sistemas.js`, cero números mágicos,
+     diffs mínimos, `// ESTADO ACTUAL:`, test visual, doble clic sin servidor y respuestas cortas)
+   - `PROMPTS_SUGERIDOS.txt` (las 7 capas)
+   - `_plantilla/` (oculta en Windows) con `index.html`, `style.css`, `sistemas.js`, `game.js` y un `.gitignore`;
+     y `mi-primer-juego/`, una copia lista para usar. La plantilla se regenera en cada instalación; tus
+     juegos no se tocan.
+   - `INICIAR_AGENTE.bat` / `iniciar_agente.sh` (lanzador con menú de juegos que abre solo `game.js` para
+     editar) y, en Windows, un acceso directo en el Escritorio
    - Extras: `.aider.model.settings.yml` y `.aider.model.metadata.json` (fijan el contexto de 16K en
      Aider, que si no lo recalcula por su cuenta; el lanzador se los pasa con ruta absoluta porque Aider corre
-     dentro de la carpeta de cada juego) y `PROMPTS_SUGERIDOS.txt`.
+     dentro de la carpeta de cada juego).
    - Si hay git, cada juego tiene su propio repositorio, así el mapa de código de Aider no mezcla juegos.
 6. Instala Aider en un `.venv` dentro de esa carpeta (Aider requiere Python 3.10–3.12; si no hay uno
    compatible, instala Python 3.12 con winget o usa `uv` para descargarlo).
