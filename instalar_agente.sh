@@ -5,6 +5,8 @@
 #  para Linux: Ubuntu / Debian / Arch / Fedora (y derivadas; openSUSE best-effort).
 #
 #  Uso:
+#    curl -fsSL https://raw.githubusercontent.com/DrawWare/agente-juegos-ollama/main/instalar_agente.sh | bash
+#    curl -fsSL .../instalar_agente.sh | bash -s -- --perfil 1 --si   # con opciones
 #    bash instalar_agente.sh                     # interactivo
 #    bash instalar_agente.sh --perfil 1 --si     # sin preguntas
 #    bash instalar_agente.sh -p 2 -d ~/MisJuegos
@@ -12,6 +14,7 @@
 #  Opciones:
 #    -p, --perfil N     1 = 8 GB RAM (solo CPU), 2 = 16 GB RAM
 #    -d, --destino DIR  carpeta de trabajo (por defecto ~/AgenteJuegos)
+#    -m, --modelo M     modelo a probar primero (ej. qwen3.5:4b)
 #    -y, --si           modo no interactivo (usa valores sugeridos)
 #    -h, --ayuda        muestra esta ayuda
 #
@@ -29,16 +32,19 @@ TOTAL_PASOS=8
 LOG="${TMPDIR:-/tmp}/instalar_agente_$(date +%Y%m%d_%H%M%S).log"
 
 PERFIL_1_NOMBRE="Perfil 8 GB RAM (Solo CPU - Recomendado para bajos recursos)"
-PERFIL_1_MODELOS=("qwen3.5:4b" "phi4-mini:3.8b" "qwen2.5-coder:3b")
+# qwen2.5-coder:3b primero: responde directo (sin bloque <think>), lo mas agil en CPU con 8 GB.
+# qwen3.5:4b razona antes de escribir codigo: mejor calidad, pero mucho mas lento sin GPU (--modelo qwen3.5:4b).
+PERFIL_1_MODELOS=("qwen2.5-coder:3b" "qwen3.5:4b" "phi4-mini:3.8b")
 PERFIL_2_NOMBRE="Perfil 16 GB RAM (CPU potente / Core i7)"
 # Los ultimos tres son ultimo recurso (cadena del perfil 8 GB) por si fallan los dos principales.
-PERFIL_2_MODELOS=("qwen2.5-coder:7b" "qwen3.5:9b" "qwen3.5:4b" "phi4-mini:3.8b" "qwen2.5-coder:3b")
+PERFIL_2_MODELOS=("qwen2.5-coder:7b" "qwen3.5:9b" "qwen2.5-coder:3b" "qwen3.5:4b" "phi4-mini:3.8b")
 
 ENV_NOMBRES=("OLLAMA_KV_CACHE_TYPE" "OLLAMA_FLASH_ATTENTION" "OLLAMA_MAX_LOADED_MODELS")
 ENV_VALORES=("q8_0" "1" "1")
 
 PERFIL=""
 DESTINO=""
+MODELO=""
 NO_INTERACTIVO=0
 SUDO=""
 PM=""
@@ -90,14 +96,20 @@ preguntar() {
 }
 
 mostrar_ayuda() {
-    sed -n '2,22p' "$0" | sed 's/^#  \{0,1\}//'
+    if [ -f "${BASH_SOURCE[0]:-}" ]; then
+        sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^#  \{0,1\}//'
+    else
+        # Ejecutado con "curl ... | bash": no hay archivo del que leer la cabecera.
+        echo "Opciones: -p|--perfil 1|2  -d|--destino DIR  -m|--modelo MODELO  -y|--si  -h|--ayuda"
+    fi
 }
 
 parsear_argumentos() {
     while [ $# -gt 0 ]; do
         case "$1" in
-            -p|--perfil)  PERFIL="${2:-}"; shift 2 ;;
-            -d|--destino) DESTINO="${2:-}"; shift 2 ;;
+            -p|--perfil)  [ $# -ge 2 ] || die "Falta el valor de $1"; PERFIL="$2"; shift 2 ;;
+            -d|--destino) [ $# -ge 2 ] || die "Falta el valor de $1"; DESTINO="$2"; shift 2 ;;
+            -m|--modelo)  [ $# -ge 2 ] || die "Falta el valor de $1"; MODELO="$2"; shift 2 ;;
             -y|--si|--yes) NO_INTERACTIVO=1; shift ;;
             -h|--ayuda|--help) mostrar_ayuda; exit 0 ;;
             *) die "Opcion desconocida: $1 (usa --ayuda)" ;;
@@ -128,7 +140,7 @@ servicio_ollama_existe() { tiene_systemd && systemctl cat ollama.service >/dev/n
 preparar_sudo() {
     if [ "$(id -u)" -eq 0 ]; then
         if [ -n "${SUDO_USER:-}" ]; then
-            die "No ejecutes este script con sudo. Correlo como tu usuario normal: bash $0"
+            die "No ejecutes este script con sudo. Correlo como tu usuario normal (sin sudo)."
         fi
         SUDO=""
         warn "Ejecutando como root: el entorno se creara en $HOME."
@@ -243,7 +255,7 @@ elegir_perfil() {
     fi
     echo
     printf '  %s[1] %s%s\n' "$C_BOLD" "$PERFIL_1_NOMBRE" "$C_RST"
-    printf '      %sqwen3.5:4b  ->  fallback: phi4-mini:3.8b  ->  qwen2.5-coder:3b%s\n' "$C_DIM" "$C_RST"
+    printf '      %sqwen2.5-coder:3b (rapido, sin "pensar")  ->  fallback: qwen3.5:4b  ->  phi4-mini:3.8b%s\n' "$C_DIM" "$C_RST"
     printf '  %s[2] %s%s\n' "$C_BOLD" "$PERFIL_2_NOMBRE" "$C_RST"
     printf '      %sqwen2.5-coder:7b  ->  fallback: qwen3.5:9b%s\n' "$C_DIM" "$C_RST"
     echo
@@ -1060,11 +1072,15 @@ main() {
 
     # 5. Modelo base con fallback
     paso 5 "Descarga del modelo (con fallback automatico)"
-    if [ "$PERFIL" = "1" ]; then
-        descargar_modelo_con_fallback "${PERFIL_1_MODELOS[@]}"
-    else
-        descargar_modelo_con_fallback "${PERFIL_2_MODELOS[@]}"
-    fi || die "No se pudo descargar ningun modelo de la cadena. Revisa la conexion y el espacio en disco."
+    local cadena=() m
+    if [ "$PERFIL" = "1" ]; then cadena=("${PERFIL_1_MODELOS[@]}"); else cadena=("${PERFIL_2_MODELOS[@]}"); fi
+    if [ -n "$MODELO" ]; then
+        info "Modelo pedido por parametro: $MODELO (se prueba primero)"
+        local resto=()
+        for m in "${cadena[@]}"; do [ "$m" = "$MODELO" ] || resto+=("$m"); done
+        cadena=("$MODELO" "${resto[@]}")
+    fi
+    descargar_modelo_con_fallback "${cadena[@]}" || die "No se pudo descargar ningun modelo de la cadena. Revisa la conexion y el espacio en disco."
 
     # 6. Modelo custom
     paso 6 "Creacion del modelo custom '$MODELO_CUSTOM' (contexto 16K)"
@@ -1083,6 +1099,7 @@ main() {
 }
 
 # Permite hacer "source instalar_agente.sh" para probar funciones sin ejecutar la instalacion.
-if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+# Con "curl ... | bash" BASH_SOURCE esta vacio: en ese caso tambien se instala.
+if [ -z "${BASH_SOURCE[0]:-}" ] || [ "${BASH_SOURCE[0]}" = "$0" ]; then
     main "$@"
 fi

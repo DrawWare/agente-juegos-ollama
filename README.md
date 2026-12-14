@@ -1,35 +1,128 @@
 # Agente de Juegos IA 100% offline (Ollama + Aider)
 
-Instaladores autónomos que dejan listo un agente de IA local capaz de programar juegos completos en un solo
-`index.html` (hasta ~1000 líneas), pensado para PCs **sin GPU con 8 GB de RAM** (y un perfil para 16 GB).
+Un "programador de juegos" con inteligencia artificial que corre **en tu propia PC, gratis y sin internet**
+(después de instalarlo). Le pedís en español qué juego querés y lo va escribiendo, paso a paso, en un único
+archivo `index.html` que abrís con doble clic en el navegador. Con el flujo de 4 fases que trae, llega a
+juegos completos de ~1000 líneas: gráficos, controles, enemigos, puntaje y sonido.
 
-| Script | Sistema |
+Por dentro usa [Ollama](https://ollama.com) (corre el modelo de IA localmente) y [Aider](https://aider.chat)
+(el agente que edita el código).
+
+## Requisitos mínimos
+
+| | |
 |---|---|
-| [instalar_agente.ps1](instalar_agente.ps1) | Windows 10/11 (PowerShell 5.1+) |
-| [instalar_agente.sh](instalar_agente.sh) | Linux: Ubuntu/Debian, Arch, Fedora (openSUSE best-effort) |
+| **Sistema** | Windows 10/11, o Linux (Ubuntu/Debian, Arch, Fedora y derivadas) |
+| **RAM** | 8 GB (con 16 GB podés usar un modelo más grande y mejor) |
+| **GPU** | No hace falta: funciona solo con el procesador |
+| **Disco** | ~12 GB libres |
+| **Internet** | Solo durante la instalación (descarga ~2-5 GB) |
 
-## Uso
+No hace falta ser administrador: el instalador pide permisos solo cuando los necesita.
 
-**Windows** (PowerShell, sin permisos de administrador):
+## 1. Instalación en un solo comando
+
+### Windows
+
+1. Abrí **PowerShell**: tecla Windows, escribí `PowerShell` y Enter (no hace falta "Ejecutar como
+   administrador").
+2. Copiá y pegá esta línea, y apretá Enter:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\instalar_agente.ps1
-# sin preguntas:
-powershell -ExecutionPolicy Bypass -File .\instalar_agente.ps1 -Perfil 1 -NoInteractivo
+irm https://raw.githubusercontent.com/DrawWare/agente-juegos-ollama/main/instalar_agente.ps1 | iex
 ```
 
-**Linux** (como usuario normal, el script pide `sudo` cuando lo necesita):
+### Linux
+
+Abrí una terminal, pegá esta línea y apretá Enter (te va a pedir tu contraseña para instalar paquetes):
 
 ```bash
-bash instalar_agente.sh
-# sin preguntas:
-bash instalar_agente.sh --perfil 1 --si
+curl -fsSL https://raw.githubusercontent.com/DrawWare/agente-juegos-ollama/main/instalar_agente.sh | bash
 ```
 
-## Qué hace
+### Qué te va a preguntar
+
+- **Perfil**: `[1]` para PCs de 8 GB, `[2]` para 16 GB. Ya te sugiere el correcto según tu RAM: con Enter
+  aceptás la sugerencia.
+- **Carpeta**: dónde guardar tus juegos. Por defecto `AgenteJuegos` dentro de tu carpeta de usuario (Enter).
+
+Después instala todo solo. La primera vez tarda entre 10 y 30 minutos, según tu conexión (lo más pesado es
+bajar el modelo). Al final muestra **INSTALACION COMPLETA** y el primer prompt para copiar.
+
+## 2. Abrir el agente
+
+| Sistema | Cómo abrirlo |
+|---|---|
+| Windows | Doble clic en **"Agente de Juegos IA"** en el Escritorio (o en `INICIAR_AGENTE.bat`, dentro de la carpeta `AgenteJuegos`) |
+| Linux | En una terminal: `~/AgenteJuegos/iniciar_agente.sh` |
+
+Se abre una ventana negra con Aider esperando tus instrucciones (un `>` para escribir). El lanzador
+arranca Ollama si no estaba corriendo. Para salir, escribí `/exit`.
+
+## 3. Tu primer juego: el flujo en 4 fases
+
+Un modelo chico que corre en CPU se traba o rompe el código si le pedís "haceme un juego completo" de una.
+Por eso el juego se construye en **4 fases**, cada una con un pedido acotado. Las reglas del juego están en
+`REGLAS_JUEGO.md` (Aider las lee siempre) y los 4 pedidos de ejemplo listos para copiar, en
+`PROMPTS_SUGERIDOS.txt`, dentro de la carpeta `AgenteJuegos`.
+
+| Fase | Qué agrega |
+|---|---|
+| **1. Base** | Pantalla, bucle de animación, pantalla de título, pausa y game over, y el jugador dibujado |
+| **2. Controles** | Movimiento con teclado, disparos, colisiones y límites de pantalla |
+| **3. Enemigos y niveles** | Enemigos, oleadas o niveles, vidas, puntaje, HUD y récord guardado |
+| **4. Pulido** | Explosiones con partículas, sonido (generado por código), sacudida de pantalla y transiciones |
+
+Cómo trabajar cada fase:
+
+1. Copiá el prompt de la fase de `PROMPTS_SUGERIDOS.txt`, pegalo en Aider y apretá Enter.
+2. Esperá a que termine de escribir. En una PC sin GPU puede tardar varios minutos: es normal.
+3. Abrí `index.html` con doble clic (o recargalo con **F5** si ya estaba abierto) y probá el juego.
+4. Si algo no anda, decíselo a Aider con palabras simples ("la nave no se mueve con las flechas"). Si hay un
+   error, apretá **F12** en el navegador, copiá el mensaje rojo de la pestaña *Consola* y pegáselo.
+5. Cuando la fase funcione, pasá a la siguiente.
+
+¿Querés otro juego? Cambiá la idea en el prompt de la fase 1 (por ejemplo, "un juego de plataformas con un
+gato que salta entre nubes") y respetá el mismo orden de fases. Para empezar otro juego desde cero, renombrá o
+mové el `index.html` actual y volvé a correr el instalador: crea una plantilla nueva sin tocar lo demás.
+
+**Por qué no se rompe:** las reglas obligan a usar un único archivo sin librerías externas, y Aider edita
+mediante cambios puntuales (*diffs*) en vez de reescribir todo el archivo, dentro de un contexto fijo de 16K
+tokens que entra en 8 GB de RAM.
+
+## Opciones avanzadas
+
+**Instalar sin preguntas** (perfil 1, carpeta por defecto):
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/DrawWare/agente-juegos-ollama/main/instalar_agente.ps1))) -Perfil 1 -NoInteractivo
+```
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/DrawWare/agente-juegos-ollama/main/instalar_agente.sh | bash -s -- --perfil 1 --si
+```
+
+**Elegir el modelo.** En el perfil de 8 GB el modelo por defecto es `qwen2.5-coder:3b`: responde directo, sin
+"pensar" antes, y es el más ágil en CPU. `qwen3.5:4b` escribe mejor código pero antes de responder genera un
+bloque de razonamiento (`<think>`) que en una PC sin GPU puede demorar varios minutos. Para usarlo igual, agregá
+`-Modelo qwen3.5:4b` (Windows) o `--modelo qwen3.5:4b` (Linux) a los comandos de arriba. Sirve cualquier
+modelo de [ollama.com/library](https://ollama.com/library); si falla la descarga, el instalador sigue con la
+cadena del perfil.
+
+**Ejecutar los scripts descargados** (en lugar del comando de una línea):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\instalar_agente.ps1 [-Perfil 1|2] [-Destino C:\ruta] [-Modelo nombre] [-NoInteractivo]
+```
+
+```bash
+bash instalar_agente.sh [--perfil 1|2] [--destino ~/ruta] [--modelo nombre] [--si]
+```
+
+## Qué hace el instalador
 
 1. Detecta la RAM y ofrece dos perfiles:
-   - `[1] 8 GB (solo CPU)`: `qwen3.5:4b` → fallback `phi4-mini:3.8b` → `qwen2.5-coder:3b`
+   - `[1] 8 GB (solo CPU)`: `qwen2.5-coder:3b` → fallback `qwen3.5:4b` → `phi4-mini:3.8b`
    - `[2] 16 GB`: `qwen2.5-coder:7b` → fallback `qwen3.5:9b` (y como último recurso la cadena del perfil 1)
 2. Configura de forma permanente `OLLAMA_KV_CACHE_TYPE=q8_0`, `OLLAMA_FLASH_ATTENTION=1` y
    `OLLAMA_MAX_LOADED_MODELS=1` (variables de usuario en Windows; `~/.profile`, `~/.bashrc`,
@@ -42,7 +135,8 @@ bash instalar_agente.sh --perfil 1 --si
    - `.aider.conf.yml` (`ollama_chat/coder-html`, `edit-format: diff`, `auto-commits: false`, `map-tokens: 512`)
    - `REGLAS_JUEGO.md` (reglas: un solo `index.html`, Canvas/SVG, Web Audio procedural, 4 fases con diffs)
    - `index.html` (plantilla: canvas negro centrado + bucle `requestAnimationFrame`)
-   - `INICIAR_AGENTE.bat` / `iniciar_agente.sh` (lanzador de 1 clic)
+   - `INICIAR_AGENTE.bat` / `iniciar_agente.sh` (lanzador de 1 clic) y, en Windows, un acceso directo en el
+     Escritorio
    - Extras: `.aider.model.settings.yml` y `.aider.model.metadata.json` (fijan el contexto de 16K en
      Aider, que si no lo recalcula por su cuenta), `PROMPTS_SUGERIDOS.txt` y `.gitignore`.
 6. Instala Aider en un `.venv` dentro de esa carpeta (Aider requiere Python 3.10–3.12; si no hay uno

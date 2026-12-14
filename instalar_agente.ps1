@@ -1,4 +1,4 @@
-﻿#Requires -Version 5.1
+#Requires -Version 5.1
 <#
 .SYNOPSIS
     Instalador autonomo del "Agente de Juegos IA" 100% offline (Ollama + Aider) para Windows 10/11.
@@ -20,18 +20,33 @@
 .PARAMETER NoInteractivo
     No hace preguntas: usa el perfil sugerido segun la RAM y la carpeta por defecto.
 
-.EXAMPLE
-    powershell -ExecutionPolicy Bypass -File .\instalar_agente.ps1
+.PARAMETER Modelo
+    Modelo de Ollama a probar primero (por ejemplo qwen3.5:4b). Si falla, sigue la cadena del perfil.
 
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File .\instalar_agente.ps1 -Perfil 1 -NoInteractivo
+    irm https://raw.githubusercontent.com/DrawWare/agente-juegos-ollama/main/instalar_agente.ps1 | iex
+
+.EXAMPLE
+    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/DrawWare/agente-juegos-ollama/main/instalar_agente.ps1))) -Perfil 1 -NoInteractivo
+
+.EXAMPLE
+    powershell -ExecutionPolicy Bypass -File .\instalar_agente.ps1 -Perfil 1 -Modelo qwen3.5:4b
 #>
+# Este archivo debe quedar en ASCII puro y SIN BOM: "irm | iex" falla si el texto empieza con BOM,
+# y PowerShell 5.1 lee como ANSI los .ps1 UTF-8 sin BOM (los acentos se romperian con -File).
 [CmdletBinding()]
 param(
-    [ValidateSet('1', '2')][string]$Perfil,
+    # Sin [ValidateSet]: bajo "irm | iex" el parametro llega vacio y el atributo hace fallar todo el script.
+    [string]$Perfil,
     [string]$Destino,
-    [switch]$NoInteractivo
+    [switch]$NoInteractivo,
+    [string]$Modelo
 )
+
+# Ejecutado con "irm | iex" o scriptblock no hay ruta de script: en ese caso no se usa "exit",
+# porque cerraria la ventana de PowerShell del usuario.
+$script:ViaIex   = -not $PSCommandPath
+$script:Abortado = $false
 
 # Los errores se manejan de forma explicita en cada paso (exit codes + try/catch).
 $ErrorActionPreference = 'Continue'
@@ -53,12 +68,14 @@ $script:LogFile      = Join-Path $env:TEMP ('instalar_agente_{0:yyyyMMdd_HHmmss}
 $script:Perfiles = @{
     '1' = @{
         Nombre  = 'Perfil 8 GB RAM (Solo CPU - Recomendado para bajos recursos)'
-        Modelos = @('qwen3.5:4b', 'phi4-mini:3.8b', 'qwen2.5-coder:3b')
+        # qwen2.5-coder:3b primero: responde directo (sin bloque <think>), lo mas agil en CPU con 8 GB.
+        # qwen3.5:4b razona antes de escribir codigo: mejor calidad, pero mucho mas lento sin GPU (-Modelo qwen3.5:4b).
+        Modelos = @('qwen2.5-coder:3b', 'qwen3.5:4b', 'phi4-mini:3.8b')
     }
     '2' = @{
         Nombre  = 'Perfil 16 GB RAM (CPU potente / Core i7)'
         # Los ultimos tres son ultimo recurso (cadena del perfil 8 GB) por si fallan los dos principales.
-        Modelos = @('qwen2.5-coder:7b', 'qwen3.5:9b', 'qwen3.5:4b', 'phi4-mini:3.8b', 'qwen2.5-coder:3b')
+        Modelos = @('qwen2.5-coder:7b', 'qwen3.5:9b', 'qwen2.5-coder:3b', 'qwen3.5:4b', 'phi4-mini:3.8b')
     }
 }
 
@@ -116,7 +133,8 @@ function Write-Paso {
 function Wait-Tecla {
     if (-not $NoInteractivo) {
         Write-Host ''
-        [void](Read-Host 'Presiona ENTER para cerrar')
+        if ($script:ViaIex) { $txt = 'Presiona ENTER para terminar' } else { $txt = 'Presiona ENTER para cerrar' }
+        [void](Read-Host $txt)
     }
 }
 
@@ -125,6 +143,11 @@ function Stop-Instalacion {
     Write-Err $Mensaje
     Write-Info "Detalle completo en el log: $script:LogFile"
     Wait-Tecla
+    if ($script:ViaIex) {
+        # Corta la instalacion sin cerrar la consola; el bloque principal lo atrapa en silencio.
+        $script:Abortado = $true
+        throw 'Instalacion abortada.'
+    }
     exit 1
 }
 
@@ -243,14 +266,15 @@ function Select-Perfil {
     }
     Write-Host ''
     Write-Host '  [1] Perfil 8 GB RAM (Solo CPU - Recomendado para bajos recursos)' -ForegroundColor White
-    Write-Host '      qwen3.5:4b  ->  fallback: phi4-mini:3.8b  ->  qwen2.5-coder:3b' -ForegroundColor DarkGray
+    Write-Host '      qwen2.5-coder:3b (rapido, sin "pensar")  ->  fallback: qwen3.5:4b  ->  phi4-mini:3.8b' -ForegroundColor DarkGray
     Write-Host '  [2] Perfil 16 GB RAM (CPU potente / Core i7)' -ForegroundColor White
     Write-Host '      qwen2.5-coder:7b  ->  fallback: qwen3.5:9b' -ForegroundColor DarkGray
     Write-Host ''
     Write-Host ('  Sugerido para este equipo: [{0}]' -f $sugerido) -ForegroundColor Cyan
 
     if ($Perfil) {
-        $sel = $Perfil
+        $sel = $Perfil.Trim()
+        if ($sel -notin @('1', '2')) { Stop-Instalacion "-Perfil debe ser 1 o 2 (recibido: '$Perfil')." }
         Write-Info "Perfil recibido por parametro: [$sel]"
     } elseif ($NoInteractivo) {
         $sel = $sugerido
@@ -583,53 +607,53 @@ function Get-ContenidoReglas {
     return @'
 # REGLAS OBLIGATORIAS PARA PROGRAMAR EL JUEGO
 
-Sos un programador experto en videojuegos HTML5. Cumplí TODAS estas reglas en CADA respuesta.
+Sos un programador experto en videojuegos HTML5. Cumpli TODAS estas reglas en CADA respuesta.
 
-## 1. Un único archivo
+## 1. Un unico archivo
 - Todo el juego vive en `index.html`: HTML + CSS (`<style>`) + JavaScript (`<script>`) juntos.
-- PROHIBIDO crear otros archivos (.js, .css, .json, imágenes, audio).
-- PROHIBIDO usar librerías, frameworks, CDNs, `import`, `fetch`, fuentes web o cualquier recurso externo.
+- PROHIBIDO crear otros archivos (.js, .css, .json, imagenes, audio).
+- PROHIBIDO usar librerias, frameworks, CDNs, `import`, `fetch`, fuentes web o cualquier recurso externo.
 - El juego debe funcionar 100% offline abriendo `index.html` con doble clic.
 
-## 2. Gráficos
-- Dibujá todo con la API Canvas 2D (`fillRect`, `arc`, `beginPath`, `lineTo`, gradientes, `save/restore`) o SVG inline.
-- Sin imágenes externas ni base64: los sprites se dibujan con código (formas geométricas o matrices de píxeles).
-- Usá una paleta de colores coherente definida como constantes en la sección CONFIG.
+## 2. Graficos
+- Dibuja todo con la API Canvas 2D (`fillRect`, `arc`, `beginPath`, `lineTo`, gradientes, `save/restore`) o SVG inline.
+- Sin imagenes externas ni base64: los sprites se dibujan con codigo (formas geometricas o matrices de pixeles).
+- Usa una paleta de colores coherente definida como constantes en la seccion CONFIG.
 
 ## 3. Sonido
 - Solo sonido procedural con la Web Audio API (`AudioContext`, `OscillatorNode`, `GainNode`, ruido con `AudioBuffer`).
-- Creá o reanudá el `AudioContext` recién después de la primera interacción del usuario (tecla o clic).
-- Sin archivos de audio de ningún tipo.
+- Crea o reanuda el `AudioContext` recien despues de la primera interaccion del usuario (tecla o clic).
+- Sin archivos de audio de ningun tipo.
 
-## 4. Construcción incremental en 4 fases
-Trabajá SOLO en la fase que se te pida. No adelantes fases.
-1. **Fase 1 – Base/Canvas:** estructura HTML, canvas, bucle `requestAnimationFrame` con delta time, estados del juego (título, jugando, pausa, game over) y dibujo del jugador.
-2. **Fase 2 – Físicas/Controles:** entrada de teclado (y mouse/táctil si aplica), movimiento con `dt`, colisiones (AABB o círculos), límites de pantalla.
-3. **Fase 3 – Enemigos/Niveles/UI:** enemigos con comportamiento, progresión de niveles o dificultad, puntaje, vidas, HUD, récord en `localStorage`.
-4. **Fase 4 – Partículas/Sonido/Pulido:** sistema de partículas, efectos de sonido Web Audio, sacudida de cámara, transiciones y ajustes finales.
+## 4. Construccion incremental en 4 fases
+Trabaja SOLO en la fase que se te pida. No adelantes fases.
+1. **Fase 1 - Base/Canvas:** estructura HTML, canvas, bucle `requestAnimationFrame` con delta time, estados del juego (titulo, jugando, pausa, game over) y dibujo del jugador.
+2. **Fase 2 - Fisicas/Controles:** entrada de teclado (y mouse/tactil si aplica), movimiento con `dt`, colisiones (AABB o circulos), limites de pantalla.
+3. **Fase 3 - Enemigos/Niveles/UI:** enemigos con comportamiento, progresion de niveles o dificultad, puntaje, vidas, HUD, record en `localStorage`.
+4. **Fase 4 - Particulas/Sonido/Pulido:** sistema de particulas, efectos de sonido Web Audio, sacudida de camara, transiciones y ajustes finales.
 
 Al terminar cada fase el juego debe abrir y funcionar sin errores en la consola del navegador.
 
-## 5. Cómo editar (MUY IMPORTANTE)
-- Editá SIEMPRE con bloques SEARCH/REPLACE pequeños y precisos (formato diff).
-- El texto de SEARCH debe ser una copia EXACTA de líneas que existen hoy en `index.html` (mismos espacios e indentación).
-- NUNCA borres ni reescribas código existente que funciona, salvo que se pida explícitamente. Agregá código nuevo.
-- NUNCA reemplaces el archivo completo, NUNCA uses `...` ni comentarios como `// resto del código igual`.
-- Respetá las secciones marcadas `// ===== NOMBRE =====` (CONFIG, ESTADO, INPUT, UPDATE, RENDER, BUCLE PRINCIPAL).
-  Podés crear secciones nuevas con el mismo formato (por ejemplo `// ===== ENEMIGOS =====`).
+## 5. Como editar (MUY IMPORTANTE)
+- Edita SIEMPRE con bloques SEARCH/REPLACE pequenos y precisos (formato diff).
+- El texto de SEARCH debe ser una copia EXACTA de lineas que existen hoy en `index.html` (mismos espacios e indentacion).
+- NUNCA borres ni reescribas codigo existente que funciona, salvo que se pida explicitamente. Agrega codigo nuevo.
+- NUNCA reemplaces el archivo completo, NUNCA uses `...` ni comentarios como `// resto del codigo igual`.
+- Respeta las secciones marcadas `// ===== NOMBRE =====` (CONFIG, ESTADO, INPUT, UPDATE, RENDER, BUCLE PRINCIPAL).
+  Podes crear secciones nuevas con el mismo formato (por ejemplo `// ===== ENEMIGOS =====`).
 - Si un cambio es grande, dividilo en varios bloques SEARCH/REPLACE chicos.
 
-## 6. Calidad del código
+## 6. Calidad del codigo
 - JavaScript moderno (ES2020) con `'use strict'`, `const`/`let`, nada de `var`.
 - Todo movimiento y temporizador usa `dt` (delta time en segundos). Un solo bucle `requestAnimationFrame`.
-- El estado del juego vive en objetos/arrays dentro de la sección ESTADO, no en variables sueltas.
-- Funciones cortas y reutilizables, comentarios breves en español.
-- Límite total aproximado: 1000 líneas. Código compacto, sin duplicación.
+- El estado del juego vive en objetos/arrays dentro de la seccion ESTADO, no en variables sueltas.
+- Funciones cortas y reutilizables, comentarios breves en espanol.
+- Limite total aproximado: 1000 lineas. Codigo compacto, sin duplicacion.
 
 ## 7. Formato de las respuestas
-- Respondé en español.
-- Antes de los bloques de edición, explicá en máximo 3 líneas qué vas a cambiar.
-- No pidas permiso ni hagas preguntas si la consigna es clara: implementá directamente.
+- Responde en espanol.
+- Antes de los bloques de edicion, explica en maximo 3 lineas que vas a cambiar.
+- No pidas permiso ni hagas preguntas si la consigna es clara: implementa directamente.
 '@
 }
 
@@ -1116,7 +1140,12 @@ function Invoke-Instalacion {
 
     # 5. Modelo base con fallback
     Write-Paso 5 'Descarga del modelo (con fallback automatico)'
-    $base = Get-ModeloBase $script:Perfiles[$perfilSel].Modelos
+    $cadena = @($script:Perfiles[$perfilSel].Modelos)
+    if ($Modelo) {
+        $cadena = @($Modelo.Trim()) + @($cadena | Where-Object { $_ -ne $Modelo.Trim() })
+        Write-Info "Modelo pedido por parametro: $($Modelo.Trim()) (se prueba primero)"
+    }
+    $base = Get-ModeloBase $cadena
     if (-not $base) {
         Stop-Instalacion 'No se pudo descargar ningun modelo de la cadena. Revisa la conexion y el espacio en disco.'
     }
@@ -1145,8 +1174,10 @@ function Invoke-Instalacion {
 if ($MyInvocation.InvocationName -ne '.') {
     try {
         Invoke-Instalacion
-        exit 0
+        if (-not $script:ViaIex) { exit 0 }
     } catch {
-        Stop-Instalacion ("Error inesperado: {0}" -f $_.Exception.Message)
+        if (-not $script:Abortado) {
+            try { Stop-Instalacion ("Error inesperado: {0}" -f $_.Exception.Message) } catch { }
+        }
     }
 }
