@@ -1,5 +1,8 @@
 # Agente de Juegos IA 100% offline (Ollama + Aider)
 
+> 👉 **[Ver Guía Visual Paso a Paso (Súper Fácil)](https://drawware.github.io/agente-juegos-ollama/)**
+> — instalación y primer juego explicados para que cualquiera, incluso un chico de 10 años, pueda seguirlos.
+
 Un "programador de juegos" con inteligencia artificial que corre **en tu propia PC, gratis y sin internet**
 (después de instalarlo). Le pedís en español qué juego querés y lo va escribiendo, una capa por vez. Cada
 juego vive en su propia carpeta y se abre con doble clic en el navegador. Está pensado para modelos chicos

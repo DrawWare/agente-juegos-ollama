@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Creá tus propios videojuegos con IA, sin internet</title>
+<meta name="description" content="Guía paso a paso para instalar el Agente de Juegos IA (Ollama + Aider) y crear tu primer videojuego. Gratis, sin internet y sin placa de video.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237c5cff'/%3E%3Cpath d='M18 26h28a8 8 0 0 1 8 8v4a8 8 0 0 1-14 5l-3-3H27l-3 3a8 8 0 0 1-14-5v-4a8 8 0 0 1 8-8z' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #0d0f1a;
+    --bg2: #151829;
+    --card: #1b1f36;
+    --card2: #232849;
+    --line: #2e3460;
+    --text: #eef0ff;
+    --muted: #a9b0d6;
+    --violeta: #7c5cff;
+    --cian: #22d3ee;
+    --verde: #34d399;
+    --amarillo: #fbbf24;
+    --rosa: #f472b6;
+    --rojo: #fb7185;
+    --radio: 18px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, "Helvetica Neue", Arial, sans-serif;
+    font-size: 18px;
+    line-height: 1.6;
+    color: var(--text);
+    background:
+      radial-gradient(1200px 600px at 10% -10%, rgba(124, 92, 255, 0.25), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(34, 211, 238, 0.18), transparent 60%),
+      var(--bg);
+  }
+
+  a { color: var(--cian); }
+
+  code, kbd, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace; }
+
+  .contenedor { max-width: 980px; margin: 0 auto; padding: 0 20px; }
+
+  /* ---------- HERO ---------- */
+  .hero { padding: 64px 0 40px; text-align: center; }
+
+  .chip {
+    display: inline-block;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(52, 211, 153, 0.12);
+    border: 1px solid rgba(52, 211, 153, 0.4);
+    color: var(--verde);
+    font-weight: 700;
+    font-size: 15px;
+  }
+
+  h1 {
+    font-size: clamp(32px, 6vw, 56px);
+    line-height: 1.1;
+    margin: 18px 0 16px;
+    letter-spacing: -0.02em;
+  }
+
+  .degradado {
+    background: linear-gradient(90deg, var(--cian), var(--violeta), var(--rosa));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .bajada { font-size: clamp(18px, 2.4vw, 22px); color: var(--muted); max-width: 720px; margin: 0 auto; }
+
+  .requisitos {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin: 28px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .requisitos li {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 8px 14px;
+    font-size: 16px;
+  }
+
+  /* ---------- SELECTOR DE COMPU ---------- */
+  .selector-caja {
+    background: var(--bg2);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    padding: 28px 20px;
+    margin: 40px 0;
+    text-align: center;
+  }
+
+  .selector-caja h2 { margin: 0 0 6px; font-size: 26px; }
+  .selector-caja p { margin: 0 0 20px; color: var(--muted); }
+
+  .selector { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 640px; margin: 0 auto; }
+
+  .boton-so {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 22px 12px;
+    border-radius: var(--radio);
+    border: 3px solid var(--line);
+    background: var(--card);
+    color: var(--text);
+    font: inherit;
+    font-size: 22px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+  }
+
+  .boton-so small { font-size: 15px; font-weight: 500; color: var(--muted); }
+  .boton-so:hover { transform: translateY(-3px); }
+  .boton-so:focus-visible { outline: 3px solid var(--amarillo); outline-offset: 3px; }
+
+  .boton-so[aria-pressed="true"] {
+    border-color: var(--cian);
+    box-shadow: 0 0 0 4px rgba(34, 211, 238, 0.2), 0 12px 32px rgba(34, 211, 238, 0.15);
+  }
+
+  .boton-so svg { width: 64px; height: 64px; }
+
+  .aviso-mac { margin-top: 16px; font-size: 15px; color: var(--muted); }
+
+  /* Solo se ve lo del sistema elegido */
+  body[data-so="windows"] .solo-linux,
+  body[data-so="linux"] .solo-windows { display: none !important; }
+
+  /* ---------- PASOS ---------- */
+  .paso {
+    position: relative;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    padding: 32px 28px 28px 28px;
+    margin: 0 0 32px;
+  }
+
+  .paso-cabecera { display: flex; align-items: center; gap: 18px; margin-bottom: 14px; }
+
+  .numero {
+    flex: none;
+    width: 72px;
+    height: 72px;
+    border-radius: 20px;
+    display: grid;
+    place-items: center;
+    font-size: 40px;
+    font-weight: 900;
+    color: #0d0f1a;
+    background: linear-gradient(135deg, var(--cian), var(--violeta));
+    box-shadow: 0 10px 24px rgba(124, 92, 255, 0.35);
+  }
+
+  .paso:nth-of-type(2) .numero { background: linear-gradient(135deg, var(--amarillo), var(--rosa)); }
+  .paso:nth-of-type(3) .numero { background: linear-gradient(135deg, var(--verde), var(--cian)); }
+  .paso:nth-of-type(4) .numero { background: linear-gradient(135deg, var(--rosa), var(--violeta)); }
+
+  .paso h2 { margin: 0; font-size: clamp(24px, 3.4vw, 32px); line-height: 1.2; }
+  .paso h3 { font-size: 21px; margin: 26px 0 8px; }
+
+  .lista-pasitos { counter-reset: pasito; list-style: none; padding: 0; margin: 16px 0; }
+
+  .lista-pasitos > li {
+    counter-increment: pasito;
+    position: relative;
+    padding: 4px 0 14px 52px;
+  }
+
+  .lista-pasitos > li::before {
+    content: counter(pasito);
+    position: absolute;
+    left: 0;
+    top: 2px;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    background: var(--card2);
+    border: 2px solid var(--line);
+  }
+
+  kbd {
+    display: inline-block;
+    min-width: 34px;
+    padding: 3px 10px;
+    margin: 0 2px;
+    border-radius: 8px;
+    border: 1px solid #4a5291;
+    border-bottom-width: 4px;
+    background: #2a3058;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+
+  .teclas-grandes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 22px;
+    margin: 18px 0;
+    border-radius: var(--radio);
+    background: var(--bg2);
+    border: 1px dashed var(--line);
+    font-size: 18px;
+  }
+
+  .teclas-grandes kbd { font-size: 22px; padding: 10px 18px; border-radius: 12px; }
+  .teclas-grandes .flecha { color: var(--muted); font-size: 26px; }
+  .teclas-grandes .escribir {
+    padding: 10px 16px;
+    border-radius: 12px;
+    background: #0b0d18;
+    border: 1px solid var(--line);
+    font-family: ui-monospace, Consolas, monospace;
+    color: var(--amarillo);
+  }
+
+  .ilustracion {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 20px;
+    padding: 18px;
+    margin: 18px 0;
+    border-radius: var(--radio);
+    background: var(--bg2);
+    border: 1px solid var(--line);
+  }
+
+  .ilustracion svg { flex: none; }
+  .ilustracion p { margin: 0; flex: 1 1 220px; min-width: 0; }
+
+  /* Ventanita de terminal */
+  .terminal {
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid #2c3157;
+    background: #0a0c16;
+    margin: 18px 0;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  }
+
+  .terminal-barra {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    background: #1a1e38;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .terminal-barra i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .terminal-barra i:nth-child(1) { background: #fb7185; }
+  .terminal-barra i:nth-child(2) { background: #fbbf24; }
+  .terminal-barra i:nth-child(3) { background: #34d399; }
+  .terminal-barra span { margin-left: 8px; }
+
+  .terminal pre {
+    margin: 0;
+    padding: 16px 18px;
+    white-space: pre-wrap;
+    word-break: break-all;
+    font-size: 15px;
+    line-height: 1.6;
+    color: #d7dcff;
+  }
+
+  .t-prompt { color: var(--verde); }
+  .t-ok { color: var(--verde); font-weight: 700; }
+  .t-gris { color: #7f88bf; }
+  .t-amarillo { color: var(--amarillo); }
+  .cursor { display: inline-block; width: 10px; height: 18px; background: var(--cian); vertical-align: -3px; animation: parpadeo 1s steps(1) infinite; }
+
+  @keyframes parpadeo { 50% { opacity: 0; } }
+
+  /* Comando para copiar */
+  .comando {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 12px;
+    margin: 18px 0;
+  }
+
+  .comando code {
+    flex: 1 1 300px;
+    min-width: 0;
+    display: block;
+    padding: 18px;
+    border-radius: 14px;
+    background: #0a0c16;
+    border: 2px solid var(--violeta);
+    color: var(--amarillo);
+    font-size: 16px;
+    line-height: 1.5;
+    word-break: break-all;
+  }
+
+  .boton-copiar {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-width: 200px;
+    padding: 14px 22px;
+    border: none;
+    border-radius: 14px;
+    background: linear-gradient(135deg, var(--verde), #10b981);
+    color: #04241a;
+    font: inherit;
+    font-size: 20px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 10px 24px rgba(52, 211, 153, 0.3);
+    transition: transform 0.12s, filter 0.12s;
+  }
+
+  .boton-copiar:hover { transform: translateY(-2px); filter: brightness(1.08); }
+  .boton-copiar:active { transform: translateY(1px); }
+  .boton-copiar:focus-visible { outline: 3px solid var(--amarillo); outline-offset: 3px; }
+  .boton-copiar.copiado { background: linear-gradient(135deg, var(--amarillo), #f59e0b); color: #2b1a00; }
+  .boton-copiar svg { width: 22px; height: 22px; }
+
+  .boton-copiar.chico { min-width: 0; font-size: 16px; padding: 10px 16px; border-radius: 12px; }
+
+  /* Cajas de aviso */
+  .nota {
+    display: flex;
+    gap: 14px;
+    padding: 16px 18px;
+    margin: 18px 0;
+    border-radius: 14px;
+    background: rgba(124, 92, 255, 0.12);
+    border: 1px solid rgba(124, 92, 255, 0.45);
+  }
+
+  .nota.amarilla { background: rgba(251, 191, 36, 0.1); border-color: rgba(251, 191, 36, 0.45); }
+  .nota.verde { background: rgba(52, 211, 153, 0.1); border-color: rgba(52, 211, 153, 0.45); }
+  .nota .icono { font-size: 28px; line-height: 1.2; }
+  .nota p { margin: 0; }
+  .nota p + p { margin-top: 6px; }
+
+  /* Escritorio */
+  .escritorio {
+    display: grid;
+    place-items: center;
+    min-height: 190px;
+    padding: 20px;
+    margin: 18px 0;
+    border-radius: var(--radio);
+    background: linear-gradient(135deg, #1e3a8a, #6d28d9 60%, #be185d);
+    border: 1px solid var(--line);
+  }
+
+  .icono-escritorio {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    border: 2px dashed rgba(255, 255, 255, 0.85);
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 700;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  }
+
+  .clic { font-size: 14px; color: var(--amarillo); font-weight: 800; text-shadow: none; }
+
+  /* Capas */
+  .capas { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; margin: 20px 0; }
+
+  .capa {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 18px;
+    border-radius: var(--radio);
+    background: var(--bg2);
+    border: 2px solid var(--line);
+    transition: border-color 0.15s;
+  }
+
+  .capa:hover { border-color: var(--violeta); }
+
+  .capa-titulo { display: flex; align-items: center; gap: 12px; }
+
+  .capa-num {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    font-size: 22px;
+    font-weight: 900;
+    background: var(--card2);
+    border: 2px solid var(--violeta);
+  }
+
+  .capa h3 { margin: 0; font-size: 20px; }
+  .capa-emoji { font-size: 26px; margin-left: auto; }
+
+  .capa .prompt {
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #0a0c16;
+    border: 1px solid #2c3157;
+    font-size: 15px;
+    line-height: 1.5;
+    color: #d7dcff;
+    flex: 1;
+  }
+
+  .capa .veras { margin: 0; font-size: 15px; color: var(--verde); }
+  .capa .veras strong { color: var(--text); }
+
+  .bucle {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin: 18px 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .bucle li {
+    text-align: center;
+    padding: 16px 10px;
+    border-radius: 14px;
+    background: var(--bg2);
+    border: 1px solid var(--line);
+    font-size: 16px;
+  }
+
+  .bucle li b { display: block; font-size: 30px; margin-bottom: 4px; }
+
+  /* Mini juego (decorativo) */
+  .pantallita {
+    position: relative;
+    height: 170px;
+    margin: 18px 0;
+    border-radius: var(--radio);
+    overflow: hidden;
+    background: #0b0e14;
+    border: 1px solid #1f2a3a;
+  }
+
+  .pantallita canvas { width: 100%; height: 100%; display: block; }
+
+  /* Problemas */
+  .problemas { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin: 20px 0 0; }
+
+  .problema {
+    padding: 18px;
+    border-radius: var(--radio);
+    background: var(--card);
+    border: 1px solid var(--line);
+  }
+
+  .problema h3 { margin: 0 0 8px; font-size: 19px; }
+  .problema h3 span { margin-right: 6px; }
+  .problema p { margin: 0; color: var(--muted); }
+  .problema p strong, .problema p kbd, .problema p code { color: var(--text); }
+
+  .seccion-titulo { font-size: clamp(26px, 4vw, 36px); margin: 56px 0 6px; }
+  .seccion-bajada { margin: 0; color: var(--muted); }
+
+  footer { margin: 64px 0 0; padding: 28px 0 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: 15px; text-align: center; }
+
+  @media (max-width: 640px) {
+    body { font-size: 17px; }
+    .hero { padding-top: 40px; }
+    .paso { padding: 24px 18px; }
+    .numero { width: 56px; height: 56px; font-size: 30px; border-radius: 16px; }
+    .bucle { grid-template-columns: 1fr 1fr; }
+    .boton-copiar { width: 100%; }
+    .boton-so { font-size: 19px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body data-so="windows">
+
+<header class="hero contenedor">
+  <span class="chip">Gratis · Sin internet · Sin placa de video</span>
+  <h1>Creá tus propios <span class="degradado">videojuegos</span> con Inteligencia Artificial sin internet</h1>
+  <p class="bajada">Este programa pone un ayudante de IA dentro de tu compu. Vos le pedís con palabras lo que querés
+    (“una nave que dispara”) y él escribe el código del juego por vos, paso a paso, hasta que lo podés jugar.</p>
+  <ul class="requisitos" aria-label="Qué necesitás">
+    <li>💻 Windows 10/11 o Linux</li>
+    <li>🧠 8 GB de RAM o más</li>
+    <li>💾 12 GB libres</li>
+    <li>📶 Internet solo para instalar</li>
+  </ul>
+</header>
+
+<main class="contenedor">
+
+  <section class="selector-caja" aria-labelledby="titulo-selector">
+    <h2 id="titulo-selector">¿Qué compu tenés?</h2>
+    <p>Tocá tu sistema y te mostramos solamente los pasos para tu compu.</p>
+    <div class="selector" role="group" aria-label="Elegí tu sistema">
+      <button type="button" class="boton-so" data-elegir="windows" aria-pressed="true">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="4" y="4" width="26" height="26" rx="3" fill="#22d3ee"/>
+          <rect x="34" y="4" width="26" height="26" rx="3" fill="#34d399"/>
+          <rect x="4" y="34" width="26" height="26" rx="3" fill="#fbbf24"/>
+          <rect x="34" y="34" width="26" height="26" rx="3" fill="#f472b6"/>
+        </svg>
+        Windows
+        <small>La más común (ventanitas)</small>
+      </button>
+      <button type="button" class="boton-so" data-elegir="linux" aria-pressed="false">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <ellipse cx="32" cy="38" rx="18" ry="22" fill="#1f2937"/>
+          <ellipse cx="32" cy="42" rx="11" ry="15" fill="#f8fafc"/>
+          <circle cx="26" cy="22" r="4" fill="#f8fafc"/><circle cx="38" cy="22" r="4" fill="#f8fafc"/>
+          <circle cx="26.5" cy="22.5" r="2" fill="#111"/><circle cx="37.5" cy="22.5" r="2" fill="#111"/>
+          <path d="M27 29 L37 29 L32 35 Z" fill="#fbbf24"/>
+          <ellipse cx="22" cy="60" rx="8" ry="3.5" fill="#fbbf24"/><ellipse cx="42" cy="60" rx="8" ry="3.5" fill="#fbbf24"/>
+        </svg>
+        Linux
+        <small>Ubuntu, Mint, Fedora...</small>
+      </button>
+    </div>
+    <p class="aviso-mac">¿Tenés una Mac? Por ahora este programa no funciona en Mac.</p>
+  </section>
+
+  <!-- ===================== PASO 1 ===================== -->
+  <section class="paso" id="paso-1">
+    <div class="paso-cabecera">
+      <div class="numero" aria-hidden="true">1</div>
+      <h2>Abrí la “caja de comandos”</h2>
+    </div>
+    <p>Es una ventana donde se escriben órdenes para la compu. Parece de hacker, ¡pero es muy fácil!</p>
+
+    <div class="solo-windows">
+      <p>En Windows se llama <strong>PowerShell</strong>. Hacé esto:</p>
+      <div class="teclas-grandes" aria-label="Apretá la tecla Windows, escribí PowerShell y apretá Enter">
+        <kbd>⊞ Windows</kbd><span class="flecha">→</span>
+        <span class="escribir">PowerShell</span><span class="flecha">→</span>
+        <kbd>Enter ↵</kbd>
+      </div>
+      <ol class="lista-pasitos">
+        <li>Apretá la tecla <kbd>⊞ Windows</kbd> del teclado (la que tiene cuatro cuadraditos, abajo a la izquierda). Se abre el menú Inicio.</li>
+        <li>Escribí la palabra <strong>PowerShell</strong>. No hace falta hacer clic en ningún lado: se escribe solo en el buscador.</li>
+        <li>Apretá <kbd>Enter ↵</kbd>. Se abre una ventana azul o negra con letras.</li>
+      </ol>
+      <div class="ilustracion">
+        <svg width="96" height="96" viewBox="0 0 96 96" role="img" aria-label="Ícono de PowerShell: un cuadrado azul con el símbolo mayor y una rayita">
+          <defs>
+            <linearGradient id="ps" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#2d7fd3"/><stop offset="1" stop-color="#173f8a"/>
+            </linearGradient>
+          </defs>
+          <rect x="6" y="10" width="84" height="76" rx="14" fill="url(#ps)" transform="skewX(-8) translate(8 0)"/>
+          <path d="M30 34 L50 48 L30 62" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="54" y="58" width="20" height="7" rx="3.5" fill="#fff"/>
+        </svg>
+        <p>Así es el ícono de <strong>PowerShell</strong>: un cuadrado azul con el símbolo <code>&gt;_</code>.
+          Si en el menú aparece “Ejecutar como administrador”, <strong>no hace falta</strong>: abrilo normal.</p>
+      </div>
+    </div>
+
+    <div class="solo-linux">
+      <p>En Linux se llama <strong>Terminal</strong>. Lo más rápido es apretar estas tres teclas juntas:</p>
+      <div class="teclas-grandes" aria-label="Apretá Control, Alt y T al mismo tiempo">
+        <kbd>Ctrl</kbd><span class="flecha">+</span><kbd>Alt</kbd><span class="flecha">+</span><kbd>T</kbd>
+      </div>
+      <ol class="lista-pasitos">
+        <li>Mantené apretadas <kbd>Ctrl</kbd> y <kbd>Alt</kbd>, y tocá la <kbd>T</kbd>.</li>
+        <li>Si no se abre nada, buscá <strong>Terminal</strong> en el menú de aplicaciones y hacé clic.</li>
+      </ol>
+      <div class="ilustracion">
+        <svg width="96" height="96" viewBox="0 0 96 96" role="img" aria-label="Ícono de Terminal: un cuadrado oscuro con el símbolo mayor y una rayita">
+          <rect x="8" y="12" width="80" height="72" rx="12" fill="#1f2937" stroke="#4b5563" stroke-width="3"/>
+          <rect x="8" y="12" width="80" height="14" rx="7" fill="#374151"/>
+          <path d="M24 42 L40 54 L24 66" fill="none" stroke="#34d399" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="46" y="62" width="22" height="6" rx="3" fill="#e5e7eb"/>
+        </svg>
+        <p>El ícono de <strong>Terminal</strong> suele ser un cuadrado oscuro con el símbolo <code>&gt;_</code>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== PASO 2 ===================== -->
+  <section class="paso" id="paso-2">
+    <div class="paso-cabecera">
+      <div class="numero" aria-hidden="true">2</div>
+      <h2>Copiá y pegá el comando mágico</h2>
+    </div>
+    <p>Este comando descarga e instala todo solito. Tocá el botón verde para copiarlo:</p>
+
+    <div class="comando solo-windows">
+      <code id="cmd-windows">irm https://raw.githubusercontent.com/DrawWare/agente-juegos-ollama/main/instalar_agente.ps1 | iex</code>
+      <button type="button" class="boton-copiar" data-copiar="cmd-windows">Copiar comando</button>
+    </div>
+    <div class="comando solo-linux">
+      <code id="cmd-linux">curl -fsSL https://raw.githubusercontent.com/DrawWare/agente-juegos-ollama/main/instalar_agente.sh | bash</code>
+      <button type="button" class="boton-copiar" data-copiar="cmd-linux">Copiar comando</button>
+    </div>
+
+    <ol class="lista-pasitos">
+      <li class="solo-windows">Hacé clic adentro de la ventana de PowerShell y pegá el comando con <kbd>Ctrl</kbd> + <kbd>V</kbd> (o con un clic derecho).</li>
+      <li class="solo-linux">Hacé clic adentro de la Terminal y pegá el comando con <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>V</kbd> (o con clic derecho → Pegar).</li>
+      <li>Apretá <kbd>Enter ↵</kbd>.</li>
+      <li>Si te hace preguntas, apretá <kbd>Enter ↵</kbd> para aceptar lo que te sugiere. Ya elige solo lo mejor para tu compu.</li>
+      <li class="solo-linux">Si te pide una <strong>contraseña</strong>, es la misma con la que entrás a la compu. Mientras la escribís <strong>no se ven las letras</strong> (es normal, es para que nadie la espíe). Escribila y apretá <kbd>Enter ↵</kbd>. Si no la sabés, pedile ayuda a un adulto.</li>
+      <li>¡Esperá! Se descarga todo solo. Puede tardar <strong>entre 10 y 30 minutos</strong>. Andá a tomar algo 🥤</li>
+    </ol>
+
+    <div class="terminal" aria-hidden="true">
+      <div class="terminal-barra"><i></i><i></i><i></i><span class="solo-windows">Windows PowerShell</span><span class="solo-linux">Terminal</span></div>
+<pre><span class="t-gris">==== [5/8] Descarga del modelo (con fallback automatico) ====</span>
+<span class="t-amarillo">[INFO]</span>  Descargando qwen2.5-coder:3b... <span class="t-gris">(esto es lo que más tarda)</span>
+<span class="t-gris">  ...</span>
+<span class="t-ok">  ==============================================================
+     INSTALACION COMPLETA
+  ==============================================================</span>
+<span class="cursor"></span></pre>
+    </div>
+
+    <div class="nota verde">
+      <div class="icono">🏁</div>
+      <div>
+        <p><strong>Terminó cuando dice “INSTALACION COMPLETA”</strong> en verde.</p>
+        <p class="solo-windows">Si te dice “Presiona ENTER para terminar”, apretá <kbd>Enter ↵</kbd>. Ya podés cerrar esa ventana.</p>
+        <p class="solo-linux">Ya podés cerrar la Terminal.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== PASO 3 ===================== -->
+  <section class="paso" id="paso-3">
+    <div class="paso-cabecera">
+      <div class="numero" aria-hidden="true">3</div>
+      <h2>Abrí el programa y ponele nombre a tu juego</h2>
+    </div>
+
+    <div class="solo-windows">
+      <p>En tu <strong>Escritorio</strong> (la pantalla de fondo con los íconos) apareció uno nuevo:</p>
+      <div class="escritorio">
+        <div class="icono-escritorio">
+          <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+            <rect x="2" y="2" width="60" height="60" rx="14" fill="#fff"/>
+            <path d="M24 50 V26 c0-8 3-14 6-14 c2 0 3 4 3 8 c1-4 2-8 4-8 c3 0 5 6 5 14 v24" fill="none" stroke="#111" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="29" cy="32" r="2.2" fill="#111"/><circle cx="37" cy="32" r="2.2" fill="#111"/>
+            <ellipse cx="33" cy="40" rx="5" ry="3.4" fill="none" stroke="#111" stroke-width="3"/>
+          </svg>
+          Agente de Juegos IA
+          <span class="clic">👆 doble clic</span>
+        </div>
+      </div>
+      <ol class="lista-pasitos">
+        <li>Hacé <strong>doble clic</strong> en <strong>“Agente de Juegos IA”</strong> (tiene el dibujito de una llama, el animal 🦙). Si no lo encontrás, entrá a la carpeta <code>AgenteJuegos</code> (está en tu carpeta de usuario) y hacé doble clic en <code>INICIAR_AGENTE</code>.</li>
+        <li>Se abre una ventana negra que te muestra tus juegos.</li>
+      </ol>
+    </div>
+
+    <div class="solo-linux">
+      <ol class="lista-pasitos">
+        <li>Abrí la Terminal otra vez (<kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>T</kbd>).</li>
+        <li>Copiá y pegá esta línea, y apretá <kbd>Enter ↵</kbd>:</li>
+      </ol>
+      <div class="comando">
+        <code id="cmd-iniciar-linux">~/AgenteJuegos/iniciar_agente.sh</code>
+        <button type="button" class="boton-copiar" data-copiar="cmd-iniciar-linux">Copiar comando</button>
+      </div>
+    </div>
+
+    <div class="terminal" aria-hidden="true">
+      <div class="terminal-barra"><i></i><i></i><i></i><span>Agente de Juegos IA</span></div>
+<pre>  ==========================================
+    TUS JUEGOS (carpetas dentro de AgenteJuegos)
+  ==========================================
+    [1] mi-primer-juego
+
+  - Escribi el NUMERO de un juego para seguir editandolo, o
+  - el NOMBRE de un juego nuevo: letras sin acentos, numeros y guiones.
+
+  Numero o nombre (ENTER = 1): <span class="t-amarillo">mi-nave-espacial</span><span class="cursor"></span></pre>
+    </div>
+
+    <ol class="lista-pasitos">
+      <li><strong>Escribí el nombre de tu juego</strong>, por ejemplo <code>mi-nave-espacial</code>, y apretá <kbd>Enter ↵</kbd>.
+        Usá letras <strong>sin tildes</strong>, números y guiones (<code>-</code>). Si ponés espacios, se cambian solos por guiones.</li>
+      <li>¿Querés seguir con un juego que ya empezaste? Escribí su <strong>número</strong> de la lista y <kbd>Enter ↵</kbd>.</li>
+      <li>Se abre tu juego en el navegador (por ahora es una pantalla oscura que dice <em>“Plantilla lista”</em>) y en la ventana aparece un <code>&gt;</code>: ahí le escribís a la IA.</li>
+    </ol>
+
+    <div class="nota">
+      <div class="icono">🖥️</div>
+      <div><p>Acomodá las dos ventanas una al lado de la otra: <strong>la de la IA</strong> (donde escribís) y <strong>el navegador</strong> (donde jugás).</p></div>
+    </div>
+  </section>
+
+  <!-- ===================== PASO 4 ===================== -->
+  <section class="paso" id="paso-4">
+    <div class="paso-cabecera">
+      <div class="numero" aria-hidden="true">4</div>
+      <h2>Pedile cosas a la IA: las 7 capas</h2>
+    </div>
+    <p>Tu juego se arma como una torta: <strong>de a una capa por vez</strong>. Si le pedís todo junto, la IA se marea.
+      Con cada capa repetí este ciclo:</p>
+
+    <ul class="bucle">
+      <li><b>📋</b>Copiá la capa</li>
+      <li><b>📥</b>Pegala en la IA y <kbd>Enter</kbd></li>
+      <li><b>⏳</b>Esperá a que termine</li>
+      <li><b>🎮</b>Apretá <kbd>F5</kbd> en el juego y probalo</li>
+    </ul>
+
+    <div class="nota amarilla">
+      <div class="icono">🐢</div>
+      <div>
+        <p>La IA piensa en tu compu, sin internet, así que <strong>cada capa puede tardar unos minutos</strong>. ¡Paciencia, vale la pena!</p>
+        <p>Al final de cada respuesta te dice <strong>“Qué deberías ver ahora”</strong> y una lista para revisar. Si algo no anda, contale con tus palabras qué pasa (por ejemplo: <em>“la nave no se mueve”</em>) antes de pasar a la siguiente capa.</p>
+      </div>
+    </div>
+
+    <div class="capas" id="capas"></div>
+
+    <h3>🎮 ¿Cómo juego?</h3>
+    <p>El juego se abre solo en el navegador cuando elegís tu juego. Después de cada capa, hacé clic en el navegador y
+      apretá <kbd>F5</kbd> para ver los cambios. Te movés con <kbd>←</kbd> <kbd>→</kbd> y disparás con <kbd>Espacio</kbd>.</p>
+    <p class="solo-windows">Si cerraste el navegador, abrí la carpeta <code>AgenteJuegos</code>, después la carpeta de tu juego, y hacé doble clic en <code>index.html</code>.</p>
+    <p class="solo-linux">Si cerraste el navegador, abrí la carpeta <code>AgenteJuegos</code> (en tu carpeta personal), después la de tu juego, y hacé doble clic en <code>index.html</code>.</p>
+
+    <div class="pantallita" aria-hidden="true"><canvas id="demo" width="900" height="200"></canvas></div>
+
+    <div class="nota verde">
+      <div class="icono">🚀</div>
+      <div><p><strong>¿Querés otro juego?</strong> Abrí el programa otra vez, escribí un nombre nuevo (por ejemplo <code>gato-saltarin</code>) y usá las mismas 7 capas cambiando la nave por tu idea: un gato que salta, una pelota que rompe ladrillos, ¡lo que se te ocurra!</p></div>
+    </div>
+  </section>
+
+  <!-- ===================== PROBLEMAS ===================== -->
+  <h2 class="seccion-titulo" id="ayuda">🛟 ¿Qué hago si...?</h2>
+  <p class="seccion-bajada">Los problemas más comunes y cómo arreglarlos en un segundo.</p>
+
+  <div class="problemas">
+    <article class="problema">
+      <h3><span>🐌</span>La IA se puso lenta o se confunde</h3>
+      <p>En la ventana de la IA escribí <code>/clear</code> y apretá <kbd>Enter</kbd>. Borra la conversación pero <strong>no borra tu juego</strong>.</p>
+    </article>
+    <article class="problema">
+      <h3><span>🔄</span>No veo los cambios en mi juego</h3>
+      <p>Hacé clic en el navegador y apretá <kbd>F5</kbd> para recargar.</p>
+    </article>
+    <article class="problema">
+      <h3><span>💥</span>Mi juego se rompió o quedó en negro</h3>
+      <p>Apretá <kbd>F12</kbd> en el navegador, buscá el mensaje en <strong>rojo</strong> (pestaña “Consola”), copialo y pegáselo a la IA. O contale qué pasa con tus palabras.</p>
+    </article>
+    <article class="problema">
+      <h3><span>⏳</span>Tarda muchísimo en responder</h3>
+      <p>Es normal en compus sin placa de video. Cerrá otros programas pesados (juegos, muchas pestañas) para que la IA tenga más memoria.</p>
+    </article>
+    <article class="problema">
+      <h3><span>🚪</span>Quiero salir</h3>
+      <p>Escribí <code>/exit</code> y <kbd>Enter</kbd> en la ventana de la IA. Tu juego queda guardado.</p>
+    </article>
+    <article class="problema">
+      <h3><span>🧩</span>Dice que no encuentra Ollama o Aider</h3>
+      <p>Volvé a hacer el <a href="#paso-2">Paso 2</a>: el comando mágico arregla lo que falte y <strong>no borra tus juegos</strong>.</p>
+    </article>
+  </div>
+
+  <footer>
+    <p>Hecho con <a href="https://ollama.com">Ollama</a> y <a href="https://aider.chat">Aider</a>. Todo funciona en tu compu: tus juegos no se suben a internet.</p>
+    <p><a href="https://github.com/DrawWare/agente-juegos-ollama">Ver el proyecto en GitHub</a> · Guía técnica completa en el <a href="https://github.com/DrawWare/agente-juegos-ollama#readme">README</a></p>
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---------- Las 7 capas (mismo texto que PROMPTS_SUGERIDOS.txt) ----------
+  var CAPAS = [
+    { emoji: '🚀', titulo: 'La nave',
+      prompt: 'Implementa initGame() y updatePlayer() en game.js usando Input.keys. Dibuja la nave del jugador como un triángulo cian abajo y haz que se mueva izquierda/derecha sin salirse de CONFIG.width.',
+      veras: 'un triángulo celeste abajo que se mueve con ← →.' },
+    { emoji: '🔫', titulo: 'Disparos',
+      prompt: 'Implementa updateBullets(). Al presionar Space con cooldown, crea disparos amarillos desde la nave hacia arriba y elimínalos al salir por arriba.',
+      veras: 'al apretar Espacio salen disparos amarillos hacia arriba.' },
+    { emoji: '👾', titulo: 'Enemigos',
+      prompt: 'Implementa updateEnemies() para que aparezca 1 tipo de enemigo rojo bajando desde arriba cada CONFIG.spawnRate frames.',
+      veras: 'enemigos rojos que bajan desde arriba.' },
+    { emoji: '💥', titulo: 'Explosiones',
+      prompt: 'Implementa checkCollisions() usando collideAABB de sistemas.js para destruir enemigos con balas (sumando puntos y llamando a Particles.emit y AudioFX.explosion) y restar vidas si tocan al jugador.',
+      veras: 'los enemigos explotan cuando les pegás. Si te tocan, perdés una vida.' },
+    { emoji: '🏆', titulo: 'Puntos y vidas',
+      prompt: 'Implementa drawHUD() para mostrar puntuación y vidas arriba en pantalla.',
+      veras: 'arriba aparecen tus puntos y tus vidas.' },
+    { emoji: '🎬', titulo: 'Pantalla de inicio',
+      prompt: "Conecta state.screen ('MENU', 'PLAYING', 'GAMEOVER') para iniciar con Enter y reiniciar al perder todas las vidas.",
+      veras: 'una pantalla de inicio: apretá Enter para jugar. Al perder, Enter para empezar de nuevo.' },
+    { emoji: '🔊', titulo: 'Sonidos y estrellas',
+      prompt: 'Agrega sonido de disparo con AudioFX.shoot(), estrellas de fondo en movimiento y ajusta CONFIG para que sea divertido.',
+      veras: 'suena al disparar y hay estrellas moviéndose en el fondo. ¡Juego terminado! 🎉' }
+  ];
+
+  var ICONO_COPIAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>';
+
+  var contenedorCapas = document.getElementById('capas');
+  CAPAS.forEach(function (c, i) {
+    var id = 'capa-' + (i + 1);
+    var tarjeta = document.createElement('article');
+    tarjeta.className = 'capa';
+    tarjeta.innerHTML =
+      '<div class="capa-titulo"><span class="capa-num">' + (i + 1) + '</span><h3>' + c.titulo + '</h3>' +
+      '<span class="capa-emoji" aria-hidden="true">' + c.emoji + '</span></div>' +
+      '<p class="prompt" id="' + id + '"></p>' +
+      '<p class="veras"><strong>Vas a ver:</strong> ' + c.veras + '</p>' +
+      '<button type="button" class="boton-copiar chico" data-copiar="' + id + '">Copiar capa ' + (i + 1) + '</button>';
+    tarjeta.querySelector('.prompt').textContent = c.prompt;
+    contenedorCapas.appendChild(tarjeta);
+  });
+
+  // ---------- Botones de copiar ----------
+  function copiarTexto(texto) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(texto);
+    }
+    return new Promise(function (ok, mal) {
+      var area = document.createElement('textarea');
+      area.value = texto;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      try { document.execCommand('copy') ? ok() : mal(); } catch (e) { mal(e); }
+      document.body.removeChild(area);
+    });
+  }
+
+  document.querySelectorAll('[data-copiar]').forEach(function (boton) {
+    var textoOriginal = boton.textContent;
+    boton.innerHTML = ICONO_COPIAR + '<span>' + textoOriginal + '</span>';
+    boton.addEventListener('click', function () {
+      var origen = document.getElementById(boton.getAttribute('data-copiar'));
+      copiarTexto(origen.textContent.trim()).then(function () {
+        boton.classList.add('copiado');
+        boton.innerHTML = '<span>✅ ¡Copiado!</span>';
+      }, function () {
+        boton.innerHTML = '<span>Seleccioná y copiá a mano</span>';
+        var rango = document.createRange();
+        rango.selectNodeContents(origen);
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(rango);
+      }).then(function () {
+        setTimeout(function () {
+          boton.classList.remove('copiado');
+          boton.innerHTML = ICONO_COPIAR + '<span>' + textoOriginal + '</span>';
+        }, 2200);
+      });
+    });
+  });
+
+  // ---------- Selector Windows / Linux ----------
+  var botonesSO = document.querySelectorAll('[data-elegir]');
+  function elegirSO(so) {
+    document.body.setAttribute('data-so', so);
+    botonesSO.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-elegir') === so)); });
+    try { localStorage.setItem('agente-juegos-so', so); } catch (e) { /* sin almacenamiento: no pasa nada */ }
+  }
+  botonesSO.forEach(function (b) {
+    b.addEventListener('click', function () {
+      elegirSO(b.getAttribute('data-elegir'));
+      document.getElementById('paso-1').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+
+  var guardado = null;
+  try { guardado = localStorage.getItem('agente-juegos-so'); } catch (e) { /* nada */ }
+  var param = (location.search.match(/[?&]so=(windows|linux)\b/) || [])[1];
+  if (param) guardado = param; // link directo: ...?so=linux
+  var ua = navigator.userAgent || '';
+  var detectado = (/Linux/i.test(ua) && !/Android/i.test(ua)) ? 'linux' : 'windows';
+  elegirSO(guardado === 'linux' || guardado === 'windows' ? guardado : detectado);
+
+  // ---------- Mini juego decorativo ----------
+  var lienzo = document.getElementById('demo');
+  var ctx = lienzo.getContext('2d');
+  var W = lienzo.width, H = lienzo.height;
+  var quieto = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var estrellas = [], balas = [], enemigos = [], chispas = [], cuadro = 0;
+  for (var i = 0; i < 60; i++) estrellas.push({ x: Math.random() * W, y: Math.random() * H, v: 0.3 + Math.random() * 1.2 });
+  var nave = { x: W / 2, dir: 1 };
+
+  function dibujar() {
+    cuadro++;
+    ctx.fillStyle = '#0b0e14';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#c7d2fe';
+    estrellas.forEach(function (s) {
+      s.y += s.v; if (s.y > H) { s.y = 0; s.x = Math.random() * W; }
+      ctx.fillRect(s.x, s.y, 2, 2);
+    });
+    nave.x += nave.dir * 2.2;
+    if (nave.x < 60 || nave.x > W - 60) nave.dir *= -1;
+    if (cuadro % 14 === 0) balas.push({ x: nave.x, y: H - 40 });
+    if (cuadro % 45 === 0) enemigos.push({ x: 40 + Math.random() * (W - 80), y: -20 });
+    ctx.fillStyle = '#fbbf24';
+    balas.forEach(function (b) { b.y -= 6; ctx.fillRect(b.x - 2, b.y, 4, 10); });
+    ctx.fillStyle = '#fb7185';
+    enemigos.forEach(function (e) {
+      e.y += 1.2; ctx.fillRect(e.x - 12, e.y - 12, 24, 24);
+      balas.forEach(function (b) {
+        if (!e.muerto && Math.abs(b.x - e.x) < 14 && Math.abs(b.y - e.y) < 14) {
+          e.muerto = true; b.y = -50;
+          for (var k = 0; k < 14; k++) { var a = Math.random() * 6.28; chispas.push({ x: e.x, y: e.y, vx: Math.cos(a) * 3, vy: Math.sin(a) * 3, vida: 30 }); }
+        }
+      });
+    });
+    chispas.forEach(function (p) {
+      p.x += p.vx; p.y += p.vy; p.vida--;
+      ctx.globalAlpha = Math.max(p.vida / 30, 0); ctx.fillStyle = '#f59e0b'; ctx.fillRect(p.x, p.y, 3, 3);
+    });
+    ctx.globalAlpha = 1;
+    balas = balas.filter(function (b) { return b.y > -20; });
+    enemigos = enemigos.filter(function (e) { return !e.muerto && e.y < H + 20; });
+    chispas = chispas.filter(function (p) { return p.vida > 0; });
+    ctx.fillStyle = '#22d3ee';
+    ctx.beginPath(); ctx.moveTo(nave.x, H - 44); ctx.lineTo(nave.x - 16, H - 16); ctx.lineTo(nave.x + 16, H - 16); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 16px monospace'; ctx.fillText('Así se ve después de las 7 capas', 16, 26);
+    if (!quieto) requestAnimationFrame(dibujar);
+  }
+  dibujar();
+})();
+</script>
+</body>
+</html>
